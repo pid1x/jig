@@ -35,9 +35,12 @@ const baseSchema = z.object({
     .default("oauth-token"),
   FACTORY_LABEL_IN_PROGRESS: z.string().min(1).default("agent:in-progress"),
   FACTORY_LABEL_REVIEW: z.string().min(1).default("agent:review"),
+  FACTORY_LABEL_IMPLEMENT: z.string().min(1).default("agent:implement"),
+  FACTORY_CHECK_COMMAND: z.string().min(1).default("npm run check"),
   FACTORY_LABEL_BLOCKED: z.string().min(1).default("agent:blocked"),
   GITHUB_SERVER_URL: z.string().optional(),
   GITHUB_RUN_ID: z.string().optional(),
+  GITHUB_RUN_ATTEMPT: z.string().optional(),
 });
 
 export type Settings = {
@@ -48,9 +51,20 @@ export type Settings = {
   eventPath: string;
   model: string;
   credentials: ModelCredentials;
-  labels: { inProgress: string; review: string; blocked: string };
+  labels: {
+    inProgress: string;
+    review: string;
+    implement: string;
+    blocked: string;
+  };
+  /** Shell command that runs the consumer's checks. */
+  checkCommand: string;
+  /** Where the checkout pushes to. */
+  remoteUrl: string;
   /** Link to the CI run page, for comments. */
   runUrl: string | undefined;
+  /** The CI run and attempt, unique per run; undefined outside CI. */
+  runId: string | undefined;
 };
 
 export const readSettings = (
@@ -83,11 +97,17 @@ export const readSettings = (
     labels: {
       inProgress: s.FACTORY_LABEL_IN_PROGRESS,
       review: s.FACTORY_LABEL_REVIEW,
+      implement: s.FACTORY_LABEL_IMPLEMENT,
       blocked: s.FACTORY_LABEL_BLOCKED,
     },
+    checkCommand: s.FACTORY_CHECK_COMMAND,
+    remoteUrl: `${s.GITHUB_SERVER_URL ?? "https://github.com"}/${s.GITHUB_REPOSITORY}.git`,
     runUrl:
       s.GITHUB_SERVER_URL && s.GITHUB_RUN_ID
         ? `${s.GITHUB_SERVER_URL}/${s.GITHUB_REPOSITORY}/actions/runs/${s.GITHUB_RUN_ID}`
         : undefined,
+    runId: s.GITHUB_RUN_ID
+      ? `${s.GITHUB_RUN_ID}-${s.GITHUB_RUN_ATTEMPT ?? "1"}`
+      : undefined,
   };
 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { createFakeCheckout } from "./fakes/fake-checkout.js";
 import { createFakeAgent } from "./fakes/fake-agent.js";
 import {
   createFakeGitHub,
@@ -70,6 +71,7 @@ const setUp = (
     event,
     ports: {
       gitHost: github.gitHost,
+      checkout: createFakeCheckout({ remote: github.remote }),
       ticketTracker: github.ticketTracker,
       agent: createFakeAgent({
         rawOutput,
@@ -86,6 +88,7 @@ const setUp = (
       credentials: { name: "MODEL_TOKEN", value: "secret" },
       labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
       runUrl: undefined,
+      runId: "1",
     },
   });
   return { github, input, prompts };

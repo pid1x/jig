@@ -52,7 +52,14 @@ export type GitHost = {
   getPullRequestDiff(number: number): Promise<string>;
   /** Review comments on lines of the PR's diff, oldest first. */
   listReviewComments(number: number): Promise<Comment[]>;
+  /**
+   * Opens a draft PR from a pushed branch against the default branch and
+   * returns its number.
+   */
+  openDraftPullRequest(request: DraftPullRequest): Promise<number>;
 };
+
+export type DraftPullRequest = { head: string; title: string; body: string };
 
 export type TicketTracker = {
   getTicket(number: number): Promise<Ticket>;
@@ -62,6 +69,34 @@ export type TicketTracker = {
   addComment(number: number, body: string): Promise<void>;
   /** Top-level comments on a ticket or PR, oldest first. */
   listComments(number: number): Promise<Comment[]>;
+};
+
+export type CheckResult = {
+  passed: boolean;
+  /** What the checks printed, for the failure comment. */
+  output: string;
+};
+
+export type PushRequest = {
+  /** Branch on the git host to push to. A new name creates it. */
+  branch: string;
+  /** Commit the run started from; commits after it are pushed. */
+  base: string;
+  /** Trailers (e.g. Co-authored-by) every pushed commit must carry. */
+  trailers: string[];
+};
+
+/** The local checkout the agent works in. */
+export type Checkout = {
+  /** SHA of the commit checked out. */
+  head(): Promise<string>;
+  /** Runs the consumer's checks on what is checked out. */
+  runChecks(): Promise<CheckResult>;
+  /**
+   * Adds the trailers to every commit after `base` that lacks them, then
+   * pushes. Never force-pushes: a rejected push throws.
+   */
+  push(request: PushRequest): Promise<void>;
 };
 
 export type ModelCredentials = { name: string; value: string };

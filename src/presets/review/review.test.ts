@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createFakeCheckout } from "../../core/fakes/fake-checkout.js";
 import { createFakeAgent } from "../../core/fakes/fake-agent.js";
 import { createFakeGitHub } from "../../core/fakes/fake-github.js";
 import type { AgentRequest } from "../../core/ports.js";
@@ -62,6 +63,7 @@ const review = async (
     },
     ports: {
       gitHost: github.gitHost,
+      checkout: createFakeCheckout({ remote: github.remote }),
       ticketTracker: github.ticketTracker,
       agent: createFakeAgent({ respond: (r) => ({ rawOutput: respond(r) }) }),
       logger: { log: () => {} },
@@ -72,6 +74,7 @@ const review = async (
       credentials: { name: "MODEL_TOKEN", value: "secret" },
       labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
       runUrl: undefined,
+      runId: "1",
     },
   });
   return github;

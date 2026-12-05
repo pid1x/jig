@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { createFakeCheckout } from "./fakes/fake-checkout.js";
 import { createFakeAgent } from "./fakes/fake-agent.js";
 import { createFakeGitHub } from "./fakes/fake-github.js";
 import type { Agent, TicketTracker } from "./ports.js";
@@ -32,6 +33,7 @@ const settings: RunSettings = {
   credentials: { name: "MODEL_TOKEN", value: "secret" },
   labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
   runUrl: "https://ci.example/runs/42",
+  runId: "1",
 };
 
 type Options = {
@@ -75,6 +77,7 @@ const setUp = ({ isFork = false, labels = ["greet"], ...o }: Options) => {
     event,
     ports: {
       gitHost: github.gitHost,
+      checkout: createFakeCheckout({ remote: github.remote }),
       ticketTracker: o.wrapTracker ? o.wrapTracker(tracker) : tracker,
       agent: o.agent ?? createFakeAgent({ rawOutput: valid }),
       logger: { log: () => {} },

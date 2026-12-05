@@ -86,6 +86,10 @@ const issueSchema = z.object({
   author_association: associationSchema,
 });
 
+const repositorySchema = z.object({ default_branch: z.string() });
+
+const createdSchema = z.object({ number: z.number() });
+
 const CLOSING_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
@@ -155,6 +159,18 @@ export const createGitHubAdapter = (
         }
       );
       return data.map(toComment);
+    },
+    async openDraftPullRequest({ head, title, body }) {
+      const { data: repository } = await octokit.rest.repos.get(repo);
+      const { data } = await octokit.rest.pulls.create({
+        ...repo,
+        head,
+        base: repositorySchema.parse(repository).default_branch,
+        title,
+        body,
+        draft: true,
+      });
+      return createdSchema.parse(data).number;
     },
   };
 

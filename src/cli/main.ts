@@ -5,17 +5,28 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { createGitCheckout } from "../adapters/git/index.js";
 import { createGitHubAdapter } from "../adapters/github/index.js";
 import { createSandcastleAgent } from "../adapters/sandcastle/index.js";
-import { runTask } from "../core/run.js";
+import { runTask, type RunInput } from "../core/run.js";
+import { implementTask } from "../presets/implement/index.js";
 import { reviewTask } from "../presets/review/index.js";
 import { parseTriggerEvent } from "./event.js";
 import { createJsonLineLogger } from "./logger.js";
 import { readSettings, SECRET_ENV_NAMES, type Settings } from "./settings.js";
 
+// Each task's output type differs, so each entry starts its own run.
 const TASKS = {
-  review: (settings: Settings) =>
-    reviewTask({ triggerLabel: settings.labels.review }),
+  review: (settings: Settings, input: RunInput) =>
+    runTask(reviewTask({ triggerLabel: settings.labels.review }), input),
+  implement: (settings: Settings, input: RunInput) =>
+    runTask(
+      implementTask({
+        triggerLabel: settings.labels.implement,
+        reviewLabel: settings.labels.review,
+      }),
+      input
+    ),
 };
 
 const isTaskName = (name: string): name is keyof typeof TASKS => name in TASKS;
@@ -52,16 +63,24 @@ const main = async () => {
       repo: settings.repo,
     });
 
-    const outcome = await runTask(TASKS[taskName](settings), {
+    const workdir = path.resolve(values.workdir);
+
+    const outcome = await TASKS[taskName](settings, {
       event,
       ports: {
         gitHost: github.gitHost,
         ticketTracker: github.ticketTracker,
+        checkout: createGitCheckout({
+          workdir,
+          checkCommand: settings.checkCommand,
+          remoteUrl: settings.remoteUrl,
+          token: settings.githubToken,
+        }),
         agent: createSandcastleAgent({ logger }),
         logger,
       },
       settings: {
-        workdir: path.resolve(values.workdir),
+        workdir,
         model: settings.model,
         credentials: settings.credentials,
         labels: {
@@ -69,6 +88,8 @@ const main = async () => {
           blocked: settings.labels.blocked,
         },
         runUrl: settings.runUrl,
+        // Outside CI the clock keeps the branches of local runs apart.
+        runId: settings.runId ?? `local-${Date.now()}`,
       },
     });
     logger.log({ level: "info", event: "cli.done", task: taskName, outcome });

@@ -1,19 +1,19 @@
-import type { RunContext } from "../../core/task.js";
+import type { PullRequestContext } from "../../core/task.js";
 
-const ticketSection = ({ tickets }: RunContext): string =>
+const ticketSection = ({ tickets }: PullRequestContext): string =>
   tickets.length === 0
     ? "This PR closes no ticket. Judge it against its own description."
     : tickets
         .map((t) => `### Ticket #${t.number}: ${t.title}\n\n${t.body}`)
         .join("\n\n");
 
-const commentSection = ({ comments }: RunContext): string =>
+const commentSection = ({ comments }: PullRequestContext): string =>
   comments.length === 0
     ? "No comments yet."
     : comments.map((c) => `- ${c.author}: ${c.body}`).join("\n");
 
 export const reviewPrompt = (
-  context: RunContext,
+  context: PullRequestContext,
   standards: string[]
 ): string => {
   const { pullRequest, diff } = context;

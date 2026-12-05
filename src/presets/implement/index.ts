@@ -1,0 +1,61 @@
+// The implement task: turn a ticket in the ticket format into a draft PR
+// that closes it, built test-first on a fresh branch and green on the
+// consumer's checks. Built with the same task-definition API a consumer
+// would use.
+
+import { z } from "zod";
+import { defineTask, type TaskDefinition } from "../../core/task.js";
+import { requireTicketFormat } from "./format.js";
+import { implementPrompt } from "./prompt.js";
+
+export const pullRequestSchema = z.object({
+  title: z.string().min(1).describe("Title of the PR, an imperative sentence"),
+  summary: z
+    .string()
+    .min(1)
+    .describe(
+      "What the PR changes and how each acceptance criterion is tested"
+    ),
+});
+
+export type ImplementedPullRequest = z.infer<typeof pullRequestSchema>;
+
+export type ImplementOptions = {
+  /** Label that starts an implement run on a ticket. */
+  triggerLabel?: string;
+  /** Label added to the PR so the review task starts on it. */
+  reviewLabel?: string;
+  /** Files in the consumer's checkout that hold its coding standards and agent instructions. */
+  standards?: string[];
+};
+
+export const DEFAULT_IMPLEMENT_OPTIONS = {
+  triggerLabel: "agent:implement",
+  reviewLabel: "agent:review",
+  standards: ["CODING_STANDARDS.md", "AGENTS.md"],
+} satisfies Required<ImplementOptions>;
+
+export const implementTask = (
+  options: ImplementOptions = {}
+): TaskDefinition<ImplementedPullRequest, "ticket"> => {
+  const { triggerLabel, reviewLabel, standards } = {
+    ...DEFAULT_IMPLEMENT_OPTIONS,
+    ...options,
+  };
+  return defineTask({
+    name: "implement",
+    trigger: { kind: "label-added", subject: "ticket", label: triggerLabel },
+    preflight: ({ ticket }) => requireTicketFormat(ticket),
+    prompt: (context) => implementPrompt(context, standards),
+    output: pullRequestSchema,
+    runChecks: true,
+    actions: ({ title, summary }, { ticket }) => [
+      {
+        kind: "open-draft-pull-request",
+        title,
+        body: `${summary}\n\nCloses #${ticket.number}`,
+        labels: [reviewLabel],
+      },
+    ],
+  });
+};
