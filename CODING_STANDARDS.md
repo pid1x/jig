@@ -53,3 +53,15 @@ agent never tires of a long function, so the limit has to come from a rule.
 
 Name things in words. `e`, `err`, `ctx`, `res`, `req`, `msg`, `val` and `btn`
 are banned: write `error`, `context`, `response`.
+
+## Every changed line is mutation-tested
+
+`npm run mutate` changes each line you changed in `src/` in small ways (`>`
+becomes `>=`, `true` becomes `false`) and runs the tests. A change no test
+notices is a surviving mutant, and one survivor fails the check. Coverage
+says a line ran; a killed mutant says a test would notice it break.
+
+Kill a survivor with a test through the module's `index.ts`. Only a mutant
+that truly cannot matter, such as a log line's wording, gets
+`// Stryker disable next-line all: <reason>`, so the reviewer can judge the
+reason.
