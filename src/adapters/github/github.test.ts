@@ -45,6 +45,7 @@ describe("GitHub adapter", () => {
           title: "Count widgets",
           body: null,
           user: { login: "bob" },
+          author_association: "CONTRIBUTOR",
           head: {
             ref: "count",
             sha: "def456",
@@ -72,6 +73,7 @@ describe("GitHub adapter", () => {
       title: "Count widgets",
       body: "",
       author: "bob",
+      authorAssociation: "CONTRIBUTOR",
       headRef: "count",
       headSha: "def456",
       baseRef: "main",
@@ -100,6 +102,86 @@ describe("GitHub adapter", () => {
     expect(requests).toEqual([
       "POST /repos/acme/widgets/issues/12/labels",
       "POST /repos/acme/widgets/issues/12/comments",
+    ]);
+  });
+
+  it("reads a ticket with its author's association", async () => {
+    const { ticketTracker } = adapter({
+      "GET /repos/acme/widgets/issues/4": {
+        status: 200,
+        body: {
+          number: 4,
+          title: "Count widgets",
+          body: "Count returns the number.",
+          user: { login: "carol" },
+          author_association: "COLLABORATOR",
+        },
+      },
+    });
+
+    expect(await ticketTracker.getTicket(4)).toEqual({
+      number: 4,
+      title: "Count widgets",
+      body: "Count returns the number.",
+      author: "carol",
+      authorAssociation: "COLLABORATOR",
+    });
+  });
+
+  it("reads top-level and review comments with their authors' associations", async () => {
+    const { gitHost, ticketTracker } = adapter({
+      "GET /repos/acme/widgets/issues/12/comments": {
+        status: 200,
+        body: [
+          {
+            body: "Looks close",
+            user: { login: "alice" },
+            author_association: "OWNER",
+          },
+          { body: null, user: null, author_association: "NONE" },
+        ],
+      },
+      "GET /repos/acme/widgets/pulls/12/comments": {
+        status: 200,
+        body: [
+          {
+            body: "Rename this",
+            user: { login: "mallory" },
+            author_association: "FIRST_TIME_CONTRIBUTOR",
+          },
+        ],
+      },
+    });
+
+    expect(await ticketTracker.listComments(12)).toEqual([
+      { author: "alice", authorAssociation: "OWNER", body: "Looks close" },
+      { author: "", authorAssociation: "NONE", body: "" },
+    ]);
+    expect(await gitHost.listReviewComments(12)).toEqual([
+      {
+        author: "mallory",
+        authorAssociation: "FIRST_TIME_CONTRIBUTOR",
+        body: "Rename this",
+      },
+    ]);
+  });
+
+  it("treats an author association it does not know as an outsider's", async () => {
+    const { ticketTracker } = adapter({
+      "GET /repos/acme/widgets/issues/12/comments": {
+        status: 200,
+        body: [
+          {
+            body: "Hi",
+            user: { login: "zed" },
+            author_association: "SOMETHING_NEW",
+          },
+        ],
+      },
+    });
+
+    expect(await ticketTracker.listComments(12)).toEqual([
+      { author: "zed", authorAssociation: "NONE", body: "Hi" },
     ]);
   });
 });

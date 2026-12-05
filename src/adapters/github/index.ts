@@ -4,7 +4,12 @@
 
 import { Octokit } from "@octokit/rest";
 import { z } from "zod";
-import type { GitHost, TicketTracker } from "../../core/ports.js";
+import type {
+  AuthorAssociation,
+  Comment,
+  GitHost,
+  TicketTracker,
+} from "../../core/ports.js";
 
 export type GitHubAdapterOptions = {
   /** Installation token of the factory's GitHub App. */
@@ -15,11 +20,43 @@ export type GitHubAdapterOptions = {
   fetch?: typeof globalThis.fetch;
 };
 
+const ASSOCIATIONS = [
+  "OWNER",
+  "MEMBER",
+  "COLLABORATOR",
+  "CONTRIBUTOR",
+  "FIRST_TIME_CONTRIBUTOR",
+  "FIRST_TIMER",
+  "MANNEQUIN",
+  "NONE",
+] as const satisfies readonly AuthorAssociation[];
+
+// A value GitHub adds later counts as an outsider's, never as trusted.
+const associationSchema = z.enum(ASSOCIATIONS).catch("NONE");
+
+const userSchema = z.object({ login: z.string() }).nullable();
+
+const commentSchema = z.object({
+  body: z.string().nullable(),
+  user: userSchema,
+  author_association: associationSchema,
+});
+
+const toComment = (data: unknown): Comment => {
+  const comment = commentSchema.parse(data);
+  return {
+    author: comment.user?.login ?? "",
+    authorAssociation: comment.author_association,
+    body: comment.body ?? "",
+  };
+};
+
 const pullSchema = z.object({
   number: z.number(),
   title: z.string(),
   body: z.string().nullable(),
-  user: z.object({ login: z.string() }).nullable(),
+  user: userSchema,
+  author_association: associationSchema,
   head: z.object({
     ref: z.string(),
     sha: z.string(),
@@ -45,6 +82,8 @@ const issueSchema = z.object({
   number: z.number(),
   title: z.string(),
   body: z.string().nullable(),
+  user: userSchema,
+  author_association: associationSchema,
 });
 
 const CLOSING_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
@@ -86,6 +125,7 @@ export const createGitHubAdapter = (
         title: pr.title,
         body: pr.body ?? "",
         author: pr.user?.login ?? "",
+        authorAssociation: pr.author_association,
         headRef: pr.head.ref,
         headSha: pr.head.sha,
         baseRef: pr.base.ref,
@@ -105,6 +145,17 @@ export const createGitHubAdapter = (
       });
       return z.string().parse(data);
     },
+    async listReviewComments(number) {
+      const data = await octokit.paginate(
+        octokit.rest.pulls.listReviewComments,
+        {
+          ...repo,
+          pull_number: number,
+          per_page: 100,
+        }
+      );
+      return data.map(toComment);
+    },
   };
 
   const ticketTracker: TicketTracker = {
@@ -118,6 +169,8 @@ export const createGitHubAdapter = (
         number: issue.number,
         title: issue.title,
         body: issue.body ?? "",
+        author: issue.user?.login ?? "",
+        authorAssociation: issue.author_association,
       };
     },
     async addLabel(number, label) {
@@ -144,6 +197,14 @@ export const createGitHubAdapter = (
         issue_number: number,
         body,
       });
+    },
+    async listComments(number) {
+      const data = await octokit.paginate(octokit.rest.issues.listComments, {
+        ...repo,
+        issue_number: number,
+        per_page: 100,
+      });
+      return data.map(toComment);
     },
   };
 
