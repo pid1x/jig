@@ -4,9 +4,12 @@
 # Human prerequisites (see issue #10):
 # - repo variable FACTORY_APP_CLIENT_ID and secret FACTORY_APP_PRIVATE_KEY of
 #   a GitHub App without the `workflows` permission
-# - secret CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY with the repo
-#   variable FACTORY_MODEL_ACCESS set to `api-key`)
-# - optional repo variable FACTORY_MODEL
+# - secret CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY with `model.access`
+#   set to `api-key` in software-factory.json)
+#
+# Labels, the check command and the model come from software-factory.json on
+# the default branch. If you rename the review label there, rename it in the
+# job's `if` below as well.
 name: review
 
 on:
@@ -91,10 +94,10 @@ jobs:
           FACTORY_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           FACTORY_GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
           FACTORY_GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
-          # Must pass on the fix commits before the run pushes them.
-          FACTORY_CHECK_COMMAND: npm run check
-          FACTORY_MODEL: ${{ vars.FACTORY_MODEL || 'opus' }}
-          FACTORY_MODEL_ACCESS: ${{ vars.FACTORY_MODEL_ACCESS || 'oauth-token' }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: npx tsx src/cli/main.ts run review --workdir ../pr
+        # The config comes from the factory checkout (the default branch), not
+        # from the PR, so a PR cannot change the checks that judge it.
+        run: >-
+          npx tsx src/cli/main.ts run review --workdir ../pr
+          --config software-factory.json

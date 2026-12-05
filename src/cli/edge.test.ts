@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseConfig } from "./config.js";
 import { parseTriggerEvent } from "./event.js";
 import { createJsonLineLogger } from "./logger.js";
 import { readSettings } from "./settings.js";
@@ -8,14 +9,24 @@ const env = {
   GITHUB_REPOSITORY: "acme/widgets",
   GITHUB_EVENT_NAME: "pull_request_target",
   GITHUB_EVENT_PATH: "/tmp/event.json",
-  FACTORY_MODEL: "a-model",
   CLAUDE_CODE_OAUTH_TOKEN: "oauth-secret",
   ANTHROPIC_API_KEY: "api-secret",
 };
 
+const defaults = parseConfig("{}", "software-factory.json");
+
 describe("readSettings", () => {
-  it("reads model access from the subscription token by default", () => {
-    expect(readSettings(env)).toEqual({
+  it("joins the config with the secrets and CI values from the environment", () => {
+    const config = parseConfig(
+      JSON.stringify({
+        labels: { review: "bot:review" },
+        checkCommand: "make test",
+        model: { name: "a-model" },
+      }),
+      "software-factory.json"
+    );
+
+    expect(readSettings(env, config)).toEqual({
       githubToken: "app-token",
       owner: "acme",
       repo: "widgets",
@@ -25,26 +36,27 @@ describe("readSettings", () => {
       credentials: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "oauth-secret" },
       labels: {
         inProgress: "agent:in-progress",
-        review: "agent:review",
+        review: "bot:review",
         implement: "agent:implement",
         blocked: "agent:blocked",
       },
       runUrl: undefined,
       runId: undefined,
-      checkCommand: undefined,
+      checkCommand: "make test",
       commitAuthor: undefined,
     });
   });
 
-  it("takes the check command and the factory's git identity from the environment", () => {
-    const settings = readSettings({
-      ...env,
-      FACTORY_CHECK_COMMAND: "npm run check",
-      FACTORY_GIT_AUTHOR_NAME: "factory[bot]",
-      FACTORY_GIT_AUTHOR_EMAIL: "9+factory[bot]@users.noreply.github.com",
-    });
+  it("takes the factory's git identity from the environment", () => {
+    const settings = readSettings(
+      {
+        ...env,
+        FACTORY_GIT_AUTHOR_NAME: "factory[bot]",
+        FACTORY_GIT_AUTHOR_EMAIL: "9+factory[bot]@users.noreply.github.com",
+      },
+      defaults
+    );
 
-    expect(settings.checkCommand).toBe("npm run check");
     expect(settings.commitAuthor).toEqual({
       name: "factory[bot]",
       email: "9+factory[bot]@users.noreply.github.com",
@@ -53,37 +65,54 @@ describe("readSettings", () => {
 
   it("refuses half a git identity", () => {
     expect(() =>
-      readSettings({ ...env, FACTORY_GIT_AUTHOR_NAME: "factory[bot]" })
+      readSettings(
+        { ...env, FACTORY_GIT_AUTHOR_NAME: "factory[bot]" },
+        defaults
+      )
     ).toThrow(/FACTORY_GIT_AUTHOR_EMAIL/);
   });
 
-  it("reads an API key when model access is set to api-key", () => {
-    const settings = readSettings({ ...env, FACTORY_MODEL_ACCESS: "api-key" });
+  it("reads an API key when the config sets model access to api-key", () => {
+    const config = parseConfig(
+      JSON.stringify({ model: { access: "api-key" } }),
+      "software-factory.json"
+    );
 
-    expect(settings.credentials).toEqual({
+    expect(readSettings(env, config).credentials).toEqual({
       name: "ANTHROPIC_API_KEY",
       value: "api-secret",
     });
   });
 
-  it("takes labels and the run link from the environment", () => {
-    const settings = readSettings({
-      ...env,
-      FACTORY_LABEL_IN_PROGRESS: "bot:working",
-      FACTORY_LABEL_REVIEW: "bot:review",
-      FACTORY_LABEL_BLOCKED: "bot:blocked",
-      FACTORY_LABEL_IMPLEMENT: "bot:implement",
-      GITHUB_SERVER_URL: "https://github.com",
-      GITHUB_RUN_ID: "99",
-      GITHUB_RUN_ATTEMPT: "2",
-    });
+  it("ignores the old env settings now that the config holds them", () => {
+    const settings = readSettings(
+      {
+        ...env,
+        FACTORY_MODEL: "env-model",
+        FACTORY_MODEL_ACCESS: "api-key",
+        FACTORY_LABEL_REVIEW: "env:review",
+        FACTORY_CHECK_COMMAND: "env check",
+      },
+      defaults
+    );
 
-    expect(settings.labels).toEqual({
-      inProgress: "bot:working",
-      review: "bot:review",
-      implement: "bot:implement",
-      blocked: "bot:blocked",
-    });
+    expect(settings.model).toBe("opus");
+    expect(settings.credentials.name).toBe("CLAUDE_CODE_OAUTH_TOKEN");
+    expect(settings.labels.review).toBe("agent:review");
+    expect(settings.checkCommand).toBeUndefined();
+  });
+
+  it("takes the run link from the environment", () => {
+    const settings = readSettings(
+      {
+        ...env,
+        GITHUB_SERVER_URL: "https://github.com",
+        GITHUB_RUN_ID: "99",
+        GITHUB_RUN_ATTEMPT: "2",
+      },
+      defaults
+    );
+
     expect(settings.runId).toBe("99-2");
     expect(settings.runUrl).toBe(
       "https://github.com/acme/widgets/actions/runs/99"
@@ -91,9 +120,9 @@ describe("readSettings", () => {
   });
 
   it("fails naming every missing setting", () => {
-    expect(() => readSettings({ GITHUB_REPOSITORY: "acme/widgets" })).toThrow(
-      /FACTORY_GITHUB_TOKEN[\s\S]*FACTORY_MODEL[\s\S]*CLAUDE_CODE_OAUTH_TOKEN/
-    );
+    expect(() =>
+      readSettings({ GITHUB_REPOSITORY: "acme/widgets" }, defaults)
+    ).toThrow(/FACTORY_GITHUB_TOKEN[\s\S]*CLAUDE_CODE_OAUTH_TOKEN/);
   });
 });
 
