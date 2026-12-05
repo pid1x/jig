@@ -1,7 +1,9 @@
 // The run lifecycle, the core run entry:
 // remove trigger label → add in-progress label → preflight → agent →
 // validate output → apply actions → remove in-progress label.
+// A failure at any step ends the run blocked instead (see blocked.ts).
 
+import { blockedComment, errorMessage, type RunStep } from "./blocked.js";
 import { OUTPUT_TAG, outputInstructions, parseOutput } from "./output.js";
 import type {
   Agent,
@@ -22,7 +24,9 @@ export type RunSettings = {
   workdir: string;
   model: string;
   credentials: ModelCredentials;
-  labels: { inProgress: string };
+  labels: { inProgress: string; blocked: string };
+  /** Link to the run log, for the comment a failed run posts. */
+  runUrl: string | undefined;
 };
 
 export type RunPorts = {
@@ -38,7 +42,11 @@ export type RunInput = {
   settings: RunSettings;
 };
 
-export type RunOutcome = { status: "skipped" } | { status: "finished" };
+export type RunOutcome =
+  | { status: "skipped" }
+  | { status: "finished" }
+  /** The run failed and left the blocked label and a failure comment. */
+  | { status: "blocked"; step: RunStep; reason: string };
 
 export const runTask = async <Output>(
   task: TaskDefinition<Output>,
@@ -49,11 +57,15 @@ export const runTask = async <Output>(
   if (!matchesTrigger(task, event)) return { status: "skipped" };
 
   logger.log({ level: "info", event: "run.started", task: task.name, number });
-  await ticketTracker.removeLabel(number, task.trigger.label);
-  await ticketTracker.addLabel(number, settings.labels.inProgress);
+  let step: RunStep = "preflight";
   try {
+    await ticketTracker.removeLabel(number, task.trigger.label);
+    // Re-adding the trigger label is how a maintainer retries a blocked run.
+    await ticketTracker.removeLabel(number, settings.labels.blocked);
+    await ticketTracker.addLabel(number, settings.labels.inProgress);
     const context = await loadContext(task, event, ports);
     preflight(context);
+    step = "agent";
     const result = await ports.agent.run({
       workdir: settings.workdir,
       prompt: task.prompt(context),
@@ -61,13 +73,60 @@ export const runTask = async <Output>(
       model: settings.model,
       credentials: settings.credentials,
     });
+    step = "validation";
     const output = parseOutput(task.output, result.rawOutput);
+    step = "apply";
     await applyActions(task.actions(output, context), number, ticketTracker);
-  } finally {
     await ticketTracker.removeLabel(number, settings.labels.inProgress);
+  } catch (error) {
+    return block(
+      task,
+      { number, step, reason: errorMessage(error) },
+      ports,
+      settings
+    );
   }
   logger.log({ level: "info", event: "run.finished", task: task.name, number });
   return { status: "finished" };
+};
+
+// Ends a failed run: clear in-progress, add blocked, explain in a comment.
+// If even that fails, throw both errors so the CI run goes red.
+const block = async <Output>(
+  task: TaskDefinition<Output>,
+  failure: { number: number; step: RunStep; reason: string },
+  { ticketTracker, logger }: RunPorts,
+  settings: RunSettings
+): Promise<RunOutcome> => {
+  const { number, step, reason } = failure;
+  logger.log({
+    level: "error",
+    event: "run.blocked",
+    task: task.name,
+    number,
+    step,
+    reason,
+  });
+  try {
+    await ticketTracker.removeLabel(number, settings.labels.inProgress);
+    await ticketTracker.addLabel(number, settings.labels.blocked);
+    await ticketTracker.addComment(
+      number,
+      blockedComment({
+        task: task.name,
+        step,
+        reason,
+        triggerLabel: task.trigger.label,
+        runUrl: settings.runUrl,
+      })
+    );
+  } catch (error) {
+    throw new Error(
+      `The ${task.name} run failed at ${step} (${reason}), and marking ` +
+        `#${number} blocked failed too: ${errorMessage(error)}`
+    );
+  }
+  return { status: "blocked", step, reason };
 };
 
 const matchesTrigger = <Output>(

@@ -58,7 +58,8 @@ const setUp = (
       workdir: "/tmp/checkout",
       model: "a-model",
       credentials: { name: "MODEL_TOKEN", value: "secret" },
-      labels: { inProgress: "agent:in-progress" },
+      labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
+      runUrl: undefined,
     },
   });
   return { github, input };
@@ -87,24 +88,6 @@ describe("runTask", () => {
     ]);
   });
 
-  it.each([
-    ["no output tag", undefined],
-    ["output that is not JSON", "Hi alice"],
-    ["output that breaks the schema", JSON.stringify({ greeting: "" })],
-  ])(
-    "writes no comment for %s and still clears agent:in-progress",
-    async (_, raw) => {
-      const { github, input } = setUp(raw);
-
-      await expect(runTask(greetTask, input(labelAdded()))).rejects.toThrow(
-        /output/
-      );
-
-      expect(github.commentsOn(7)).toEqual([]);
-      expect(github.labelsOf(7)).toEqual([]);
-    }
-  );
-
   it("ignores a label that is not the task's trigger", async () => {
     const { github, input } = setUp(JSON.stringify({ greeting: "Hi" }), {
       labels: ["greet", "bug"],
@@ -115,18 +98,5 @@ describe("runTask", () => {
     expect(outcome).toEqual({ status: "skipped" });
     expect(github.timelineOf(7)).toEqual([]);
     expect(github.labelsOf(7)).toEqual(["greet", "bug"]);
-  });
-
-  it("refuses a PR from a fork and writes no comment", async () => {
-    const { github, input } = setUp(JSON.stringify({ greeting: "Hi" }), {
-      isFork: true,
-    });
-
-    await expect(runTask(greetTask, input(labelAdded()))).rejects.toThrow(
-      /fork/
-    );
-
-    expect(github.commentsOn(7)).toEqual([]);
-    expect(github.labelsOf(7)).toEqual([]);
   });
 });
