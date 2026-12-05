@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { createCommandCheckRunner } from "../adapters/checks/index.js";
 import { createGitHubAdapter } from "../adapters/github/index.js";
 import { createSandcastleAgent } from "../adapters/sandcastle/index.js";
 import { runTask } from "../core/run.js";
@@ -58,6 +59,9 @@ const main = async () => {
         gitHost: github.gitHost,
         ticketTracker: github.ticketTracker,
         agent: createSandcastleAgent({ logger }),
+        checks: settings.checkCommand
+          ? createCommandCheckRunner({ command: settings.checkCommand })
+          : undefined,
         logger,
       },
       settings: {
@@ -65,6 +69,7 @@ const main = async () => {
         model: settings.model,
         credentials: settings.credentials,
         labels: { inProgress: settings.labels.inProgress },
+        commitAuthor: settings.commitAuthor,
       },
     });
     logger.log({ level: "info", event: "cli.done", task: taskName, outcome });

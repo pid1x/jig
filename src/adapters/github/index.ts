@@ -5,6 +5,7 @@
 import { Octokit } from "@octokit/rest";
 import { z } from "zod";
 import type { GitHost, TicketTracker } from "../../core/ports.js";
+import { pushCommits } from "./push.js";
 
 export type GitHubAdapterOptions = {
   /** Installation token of the factory's GitHub App. */
@@ -13,6 +14,8 @@ export type GitHubAdapterOptions = {
   repo: string;
   /** Replaces the global fetch; for tests. */
   fetch?: typeof globalThis.fetch;
+  /** Where commits are pushed; defaults to the repository on github.com. */
+  remoteUrl?: string;
 };
 
 const pullSchema = z.object({
@@ -105,6 +108,18 @@ export const createGitHubAdapter = (
       });
       return z.string().parse(data);
     },
+    pushCommits: (push) =>
+      pushCommits(
+        {
+          token: options.token,
+          remoteUrl:
+            options.remoteUrl ??
+            `https://github.com/${options.owner}/${options.repo}.git`,
+        },
+        push
+      ),
+    noreplyAddress: ({ login, id }) =>
+      `${id}+${login}@users.noreply.github.com`,
   };
 
   const ticketTracker: TicketTracker = {
