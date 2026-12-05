@@ -7,9 +7,10 @@ reviewed, merged code.
 
 ## Start slow
 
-Every trigger is an accelerator. The brakes are automated checks, automated
-review and human review. Add one trigger at a time, keep a human on every
-merge, and cap every loop of runs.
+Each trigger lets agents open PRs faster than you can read them. Every PR
+passes three gates: automated checks, automated review, and a human who
+merges. Add one trigger at a time, throttled, and open the throttle as the
+gates earn trust. Cap every loop of runs at a few tries.
 
 The words used here are defined in [GLOSSARY.md](./GLOSSARY.md).
 
