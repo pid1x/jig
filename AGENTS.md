@@ -17,6 +17,12 @@ This repo builds a software factory. Use the terms in
 [GLOSSARY.md](./GLOSSARY.md), and only those, in code, docs, issues and PRs.
 The `software-factory` skill explains them in depth.
 
+## Decisions
+
+A decision that is hard to reverse, surprising without context and the result
+of a real trade-off becomes an ADR in [docs/adr/](./docs/adr/), in the same PR
+that implements it. See its README.
+
 ## This repo is public
 
 Everything you commit here is published. Never commit code, prompts, logs,
