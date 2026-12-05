@@ -13,7 +13,7 @@ const WHAT_TO_DO: Record<RunStep, string> = {
   validation:
     "The agent's answer did not match what the task expects, so nothing was applied. Check the agent's reply in the run log; a fresh run often succeeds.",
   checks:
-    "The consumer's checks were red on the agent's work, so nothing was pushed. Read what failed above; if the ticket was misunderstood, sharpen it.",
+    "The repository's checks failed on the agent's commits, so nothing was pushed or posted. Read the check output above; if the PR itself is red, fix it first.",
   apply:
     "The validated result could not be written to the git host, and part of it may be missing. Check the run log and the factory's permissions on this repository.",
 };

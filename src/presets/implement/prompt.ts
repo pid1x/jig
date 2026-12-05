@@ -22,8 +22,9 @@ ${standards.map((file) => `- ${file}`).join("\n")}
 
 Commit your work on the current branch as you go, one commit per step, with
 messages in the checkout's style. Leave nothing uncommitted. Do not push,
-open PRs or post to GitHub: the run checks your commits with the consumer's
-checks, pushes them and opens the PR itself.
+rewrite history, open PRs or post to GitHub: the run checks your commits
+with the consumer's checks, pushes them to a new branch and opens the PR
+itself. List every commit you made, with its message, in your output.
 
 ## Ticket #${ticket.number}: ${ticket.title}
 

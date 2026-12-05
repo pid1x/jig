@@ -9,6 +9,14 @@ import { requireTicketFormat } from "./format.js";
 import { implementPrompt } from "./prompt.js";
 
 export const pullRequestSchema = z.object({
+  commits: z
+    .array(
+      z.object({
+        sha: z.string().min(1).describe("SHA of a commit you made"),
+        message: z.string().min(1).describe("Its commit message"),
+      })
+    )
+    .describe("Every commit you made, oldest first"),
   title: z.string().min(1).describe("Title of the PR, an imperative sentence"),
   summary: z
     .string()
@@ -48,13 +56,13 @@ export const implementTask = (
     preflight: ({ ticket }) => requireTicketFormat(ticket),
     prompt: (context) => implementPrompt(context, standards),
     output: pullRequestSchema,
-    runChecks: true,
-    actions: ({ title, summary }, { ticket }) => [
+    actions: ({ commits, title, summary }, { ticket }) => [
       {
         kind: "open-draft-pull-request",
         title,
         body: `${summary}\n\nCloses #${ticket.number}`,
         labels: [reviewLabel],
+        commits,
       },
     ],
   });

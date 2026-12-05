@@ -1,0 +1,19 @@
+{
+  "source": "Hand-written from GitHub's documented response for DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name} on a number with no issue, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/repos/acme/widgets/issues/404/labels/agent%3Areview"
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "message": "Not Found",
+          "documentation_url": "https://docs.github.com/rest/issues/labels#remove-a-label-from-an-issue",
+          "status": "404"
+        }
+      }
+    }
+  ]
+}

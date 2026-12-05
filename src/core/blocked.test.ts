@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { createFakeCheckout } from "./fakes/fake-checkout.js";
 import { createFakeAgent } from "./fakes/fake-agent.js";
 import { createFakeGitHub } from "./fakes/fake-github.js";
 import type { Agent, TicketTracker } from "./ports.js";
@@ -77,7 +76,6 @@ const setUp = ({ isFork = false, labels = ["greet"], ...o }: Options) => {
     event,
     ports: {
       gitHost: github.gitHost,
-      checkout: createFakeCheckout({ remote: github.remote }),
       ticketTracker: o.wrapTracker ? o.wrapTracker(tracker) : tracker,
       agent: o.agent ?? createFakeAgent({ rawOutput: valid }),
       logger: { log: () => {} },
@@ -148,7 +146,9 @@ describe("a failed run", () => {
 
     await run();
 
-    expect(github.timelineOf(7).filter((e) => e.kind !== "comment")).toEqual([
+    expect(
+      github.timelineOf(7).filter((entry) => entry.kind !== "comment")
+    ).toEqual([
       { kind: "label-removed", label: "greet" },
       { kind: "label-added", label: "agent:in-progress" },
       { kind: "label-removed", label: "agent:in-progress" },

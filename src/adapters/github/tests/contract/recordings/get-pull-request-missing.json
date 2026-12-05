@@ -1,0 +1,19 @@
+{
+  "source": "Hand-written from GitHub's documented response for GET /repos/{owner}/{repo}/pulls/{pull_number} on a number with no PR, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/acme/widgets/pulls/404"
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "message": "Not Found",
+          "documentation_url": "https://docs.github.com/rest/pulls/pulls#get-a-pull-request",
+          "status": "404"
+        }
+      }
+    }
+  ]
+}

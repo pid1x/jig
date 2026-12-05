@@ -7,6 +7,7 @@ import type {
   AuthorAssociation,
   Comment,
   GitHost,
+  PullRequest,
   TicketTracker,
 } from "./ports.js";
 import type {
@@ -26,6 +27,8 @@ export class PreflightError extends Error {
 export type PreparedTask<Output> = {
   prompt: string;
   actions: (output: Output) => Action[];
+  /** The PR the run works on; undefined when it works on a ticket. */
+  pullRequest: PullRequest | undefined;
 };
 
 type Sources = { gitHost: GitHost; ticketTracker: TicketTracker };
@@ -38,11 +41,11 @@ export const prepareTask = async <Output>(
   if (isTicketTask(task)) {
     const context = await loadTicketContext(task, event, sources);
     refuseOutsiderTicket(context);
-    return bind(task, context);
+    return { ...bind(task, context), pullRequest: undefined };
   }
   const context = await loadPullRequestContext(task, event, sources);
   refuseUnsafePullRequest(context);
-  return bind(task, context);
+  return { ...bind(task, context), pullRequest: context.pullRequest };
 };
 
 const isTicketTask = <Output>(
@@ -57,7 +60,7 @@ const bind = <Output, Context>(
     actions: (output: Output, context: Context) => Action[];
   },
   context: Context
-): PreparedTask<Output> => {
+): Omit<PreparedTask<Output>, "pullRequest"> => {
   task.preflight?.(context);
   return {
     prompt: task.prompt(context),

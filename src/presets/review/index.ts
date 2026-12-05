@@ -14,6 +14,18 @@ export const verdictSchema = z.object({
     .array(z.string().min(1))
     .min(1)
     .describe("Why, one finding or observation per entry"),
+  fixes: z
+    .array(
+      z.object({
+        commit: z.string().min(1).describe("Full SHA of the fix commit"),
+        finding: z
+          .string()
+          .min(1)
+          .describe("The finding it fixes, as an imperative sentence"),
+      })
+    )
+    .default([])
+    .describe("One entry per commit you made, one commit per finding"),
 });
 
 export type Verdict = z.infer<typeof verdictSchema>;
@@ -48,6 +60,17 @@ export const reviewTask = (
     },
     prompt: (context) => reviewPrompt(context, standards),
     output: verdictSchema,
-    actions: (verdict) => [{ kind: "comment", body: verdictComment(verdict) }],
+    // Fixes land before the verdict, so the verdict speaks about the PR as
+    // it now stands.
+    actions: (verdict) => [
+      {
+        kind: "push-commits",
+        commits: verdict.fixes.map((f) => ({
+          sha: f.commit,
+          message: f.finding,
+        })),
+      },
+      { kind: "comment", body: verdictComment(verdict) },
+    ],
   });
 };

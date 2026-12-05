@@ -46,12 +46,39 @@ export type Ticket = {
   authorAssociation: AuthorAssociation;
 };
 
+/** Who a commit names: the git host's user or bot. */
+export type GitIdentity = { name: string; email: string };
+
+/** A local commit to push, with the message it must carry. */
+export type CommitToPush = { sha: string; message: string };
+
+export type CommitPush = {
+  /** Checkout that holds the commits. */
+  workdir: string;
+  branch: string;
+  /**
+   * The tip the branch must still have; the commits go on top of it.
+   * Undefined for a new branch: the commits go on the first one's parent.
+   */
+  expectedHead: string | undefined;
+  /** Oldest first; each is pushed with its message, authored by `author`. */
+  commits: CommitToPush[];
+  author: GitIdentity;
+};
+
 export type GitHost = {
   getPullRequest(number: number): Promise<PullRequest>;
   /** Unified diff of the PR against its base. */
   getPullRequestDiff(number: number): Promise<string>;
   /** Review comments on lines of the PR's diff, oldest first. */
   listReviewComments(number: number): Promise<Comment[]>;
+  /**
+   * Adds commits to a branch without force. Throws if the branch has moved
+   * past `expectedHead`, leaving it unchanged.
+   */
+  pushCommits(push: CommitPush): Promise<void>;
+  /** The address that credits a user in a Co-authored-by trailer. */
+  noreplyAddress(user: { login: string; id: number }): string;
   /**
    * Opens a draft PR from a pushed branch against the default branch and
    * returns its number.
@@ -69,34 +96,6 @@ export type TicketTracker = {
   addComment(number: number, body: string): Promise<void>;
   /** Top-level comments on a ticket or PR, oldest first. */
   listComments(number: number): Promise<Comment[]>;
-};
-
-export type CheckResult = {
-  passed: boolean;
-  /** What the checks printed, for the failure comment. */
-  output: string;
-};
-
-export type PushRequest = {
-  /** Branch on the git host to push to. A new name creates it. */
-  branch: string;
-  /** Commit the run started from; commits after it are pushed. */
-  base: string;
-  /** Trailers (e.g. Co-authored-by) every pushed commit must carry. */
-  trailers: string[];
-};
-
-/** The local checkout the agent works in. */
-export type Checkout = {
-  /** SHA of the commit checked out. */
-  head(): Promise<string>;
-  /** Runs the consumer's checks on what is checked out. */
-  runChecks(): Promise<CheckResult>;
-  /**
-   * Adds the trailers to every commit after `base` that lacks them, then
-   * pushes. Never force-pushes: a rejected push throws.
-   */
-  push(request: PushRequest): Promise<void>;
 };
 
 export type ModelCredentials = { name: string; value: string };
@@ -121,6 +120,13 @@ export type AgentResult = {
 
 export type Agent = {
   run(request: AgentRequest): Promise<AgentResult>;
+};
+
+export type CheckResult = { passed: boolean; output: string };
+
+/** Runs the consumer's own checks in a checkout. */
+export type CheckRunner = {
+  run(workdir: string): Promise<CheckResult>;
 };
 
 export type LogEntry = {

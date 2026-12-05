@@ -1,0 +1,46 @@
+{
+  "source": "Hand-written from GitHub's documented responses for GET /repos/{owner}/{repo} and POST /repos/{owner}/{repo}/pulls, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": { "method": "GET", "path": "/repos/acme/widgets" },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": 7001,
+          "name": "widgets",
+          "full_name": "acme/widgets",
+          "private": false,
+          "default_branch": "main"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/repos/acme/widgets/pulls",
+        "body": {
+          "head": "agent/implement-7-1001-1",
+          "base": "main",
+          "title": "Count widgets per crate",
+          "body": "Adds countWidgets with a test.\n\nCloses #7",
+          "draft": true
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "id": 8001,
+          "number": 8,
+          "state": "open",
+          "draft": true,
+          "title": "Count widgets per crate",
+          "body": "Adds countWidgets with a test.\n\nCloses #7",
+          "user": { "login": "factory-bot[bot]", "id": 9001, "type": "Bot" },
+          "author_association": "NONE",
+          "head": { "ref": "agent/implement-7-1001-1" },
+          "base": { "ref": "main" }
+        }
+      }
+    }
+  ]
+}

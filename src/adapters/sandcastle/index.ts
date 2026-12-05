@@ -1,7 +1,8 @@
 // The agent port on top of @ai-hero/sandcastle, running Claude Code directly
 // on the runner (no container). Kept thin so it can be replaced: core parses
 // the structured output itself, so this adapter returns the raw tag contents.
-// Not unit-tested by design (spec #8): Sandcastle is a third-party library.
+// Its tests replace Sandcastle, a third-party library, and pin only the
+// mapping this adapter adds.
 
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";

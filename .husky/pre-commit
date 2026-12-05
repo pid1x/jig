@@ -1,1 +1,1 @@
-npx lint-staged && npm run --silent typecheck
+npx lint-staged && npm run --silent typecheck && npm run --silent lint:modules

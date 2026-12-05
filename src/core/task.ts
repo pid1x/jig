@@ -4,7 +4,7 @@
 // applies the actions.
 
 import type { z } from "zod";
-import type { Comment, PullRequest, Ticket } from "./ports.js";
+import type { Comment, CommitToPush, PullRequest, Ticket } from "./ports.js";
 
 /** What a run works on. */
 export type SubjectKind = "pull-request" | "ticket";
@@ -49,6 +49,9 @@ export type PullRequestContext = CommonContext & {
 /** What a task on a ticket sees. */
 export type TicketContext = CommonContext & { ticket: Ticket };
 
+/** What a task on a PR sees; the name tasks on PRs were written against. */
+export type RunContext = PullRequestContext;
+
 export type ContextOf<Subject extends SubjectKind> = Subject extends "ticket"
   ? TicketContext
   : PullRequestContext;
@@ -58,14 +61,20 @@ export type Action =
   /** A comment on the subject. */
   | { kind: "comment"; body: string }
   /**
-   * Push the run's commits to a fresh branch, open a draft PR from it and
-   * add the labels to that PR.
+   * Push commits the agent made to the PR branch, one per entry. Core adds a
+   * Co-authored-by trailer naming the human who triggered the run.
+   */
+  | { kind: "push-commits"; commits: CommitToPush[] }
+  /**
+   * Push commits the agent made to a fresh branch for this run (with the
+   * same trailer), open a draft PR from it and add the labels to that PR.
    */
   | {
       kind: "open-draft-pull-request";
       title: string;
       body: string;
       labels: string[];
+      commits: CommitToPush[];
     };
 
 export type TaskDefinition<
@@ -81,11 +90,6 @@ export type TaskDefinition<
   preflight?: (context: ContextOf<Subject>) => void;
   prompt: (context: ContextOf<Subject>) => string;
   output: z.ZodType<Output>;
-  /**
-   * Run the consumer's checks after the output validates; red checks block
-   * the run before any action applies.
-   */
-  runChecks?: boolean;
   actions: (output: Output, context: ContextOf<Subject>) => Action[];
 };
 
