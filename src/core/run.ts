@@ -9,6 +9,7 @@ import { checkBeforePush, planPush } from "./commits.js";
 import { OUTPUT_TAG, outputInstructions, parseOutput } from "./output.js";
 import type {
   Agent,
+  AgentResult,
   AuthorAssociation,
   CheckRunner,
   Comment,
@@ -62,7 +63,7 @@ export const runTask = async <Output>(
   if (!matchesTrigger(task, event)) return { status: "skipped" };
 
   logger.log({ level: "info", event: "run.started", task: task.name, number });
-  let step: RunStep = "preflight";
+  const progress: { step: RunStep } = { step: "preflight" };
   try {
     await ticketTracker.removeLabel(number, task.trigger.label);
     // Re-adding the trigger label is how a maintainer retries a blocked run.
@@ -70,7 +71,7 @@ export const runTask = async <Output>(
     await ticketTracker.addLabel(number, settings.labels.inProgress);
     const context = await loadContext(task, event, ports);
     preflight(context);
-    step = "agent";
+    progress.step = "agent";
     const result = await ports.agent.run({
       workdir: settings.workdir,
       prompt: task.prompt(context),
@@ -78,25 +79,10 @@ export const runTask = async <Output>(
       model: settings.model,
       credentials: settings.credentials,
     });
-    step = "validation";
-    const output = parseOutput(task.output, result.rawOutput);
-    const plan = planPush(task.actions(output, context), {
-      commits: result.commits,
-      checks: ports.checks,
-      commitAuthor: settings.commitAuthor,
-    });
-    step = "checks";
-    await checkBeforePush(plan, settings.workdir);
-    step = "apply";
-    await applyActions(plan.actions, {
-      context,
-      gitHost: ports.gitHost,
-      ticketTracker,
-      workdir: settings.workdir,
-      commitAuthor: plan.commitAuthor,
-    });
+    await applyResult(task, { context, result, ports, settings }, progress);
     await ticketTracker.removeLabel(number, settings.labels.inProgress);
   } catch (error) {
+    const { step } = progress;
     return block(
       task,
       { number, step, reason: errorMessage(error) },
@@ -106,6 +92,39 @@ export const runTask = async <Output>(
   }
   logger.log({ level: "info", event: "run.finished", task: task.name, number });
   return { status: "finished" };
+};
+
+type Finished = {
+  context: RunContext;
+  result: AgentResult;
+  ports: RunPorts;
+  settings: RunSettings;
+};
+
+// Validates the agent's output, checks its commits, then applies the
+// actions. Records the step it is in, so a failure names it.
+const applyResult = async <Output>(
+  task: TaskDefinition<Output>,
+  { context, result, ports, settings }: Finished,
+  progress: { step: RunStep }
+) => {
+  progress.step = "validation";
+  const output = parseOutput(task.output, result.rawOutput);
+  const plan = planPush(task.actions(output, context), {
+    commits: result.commits,
+    checks: ports.checks,
+    commitAuthor: settings.commitAuthor,
+  });
+  progress.step = "checks";
+  await checkBeforePush(plan, settings.workdir);
+  progress.step = "apply";
+  await applyActions(plan.actions, {
+    context,
+    gitHost: ports.gitHost,
+    ticketTracker: ports.ticketTracker,
+    workdir: settings.workdir,
+    commitAuthor: plan.commitAuthor,
+  });
 };
 
 // Ends a failed run: clear in-progress, add blocked, explain in a comment.

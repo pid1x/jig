@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createCommandCheckRunner } from "./index.js";
+import { createCommandCheckRunner } from "../index.js";
 
 const workdir = async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "factory-checks-"));
