@@ -1,0 +1,81 @@
+// The composition root: wires the GitHub and Sandcastle adapters into a
+// preset and starts one run.
+// Usage: tsx src/cli/main.ts run <task> --workdir <checkout>
+
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { createGitHubAdapter } from "../adapters/github/index.js";
+import { createSandcastleAgent } from "../adapters/sandcastle/index.js";
+import { runTask } from "../core/run.js";
+import { reviewTask } from "../presets/review/index.js";
+import { parseTriggerEvent } from "./event.js";
+import { createJsonLineLogger } from "./logger.js";
+import { readSettings, SECRET_ENV_NAMES, type Settings } from "./settings.js";
+
+const TASKS = {
+  review: (settings: Settings) =>
+    reviewTask({ triggerLabel: settings.labels.review }),
+};
+
+const isTaskName = (name: string): name is keyof typeof TASKS => name in TASKS;
+
+const main = async () => {
+  const logger = createJsonLineLogger({
+    write: (line) => process.stdout.write(line),
+    now: () => new Date(),
+  });
+  try {
+    const { positionals, values } = parseArgs({
+      allowPositionals: true,
+      options: { workdir: { type: "string", default: "." } },
+    });
+    const [command, taskName = ""] = positionals;
+    if (command !== "run" || !isTaskName(taskName)) {
+      throw new Error(
+        `Usage: run <task> --workdir <checkout>. Tasks: ${Object.keys(TASKS).join(", ")}`
+      );
+    }
+
+    const settings = readSettings(process.env);
+    // The agent inherits this process's env; it must hold no tokens. The
+    // model token reaches the agent explicitly through the agent port.
+    for (const name of SECRET_ENV_NAMES) delete process.env[name];
+
+    const payload: unknown = JSON.parse(
+      await readFile(settings.eventPath, "utf8")
+    );
+    const event = parseTriggerEvent(settings.eventName, payload);
+    const github = createGitHubAdapter({
+      token: settings.githubToken,
+      owner: settings.owner,
+      repo: settings.repo,
+    });
+
+    const outcome = await runTask(TASKS[taskName](settings), {
+      event,
+      ports: {
+        gitHost: github.gitHost,
+        ticketTracker: github.ticketTracker,
+        agent: createSandcastleAgent({ logger }),
+        logger,
+      },
+      settings: {
+        workdir: path.resolve(values.workdir),
+        model: settings.model,
+        credentials: settings.credentials,
+        labels: { inProgress: settings.labels.inProgress },
+      },
+    });
+    logger.log({ level: "info", event: "cli.done", task: taskName, outcome });
+  } catch (error) {
+    logger.log({
+      level: "error",
+      event: "run.failed",
+      error: error instanceof Error ? error.message : String(error),
+    });
+    process.exitCode = 1;
+  }
+};
+
+await main();
