@@ -23,8 +23,6 @@ import type {
 } from "./ports.js";
 import type { AnyTask, TriggerEvent } from "./task.js";
 
-export { PreflightError } from "./context.js";
-
 export type RunSettings = {
   /** Checkout of the subject the agent works in. */
   workdir: string;

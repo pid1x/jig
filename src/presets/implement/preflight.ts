@@ -2,7 +2,7 @@
 // one open PR, and waits for the tickets that block it. GitHub links every
 // "#N" in the failure comment.
 
-import { PreflightError } from "../../core/run.js";
+import { PreflightError } from "../../core/context.js";
 import type { TicketContext } from "../../core/task.js";
 import { requireTicketFormat } from "./format.js";
 

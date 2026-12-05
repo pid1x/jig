@@ -2,7 +2,7 @@
 // is done. Implement refuses any other ticket before calling the agent.
 
 import type { Ticket } from "../../core/ports.js";
-import { PreflightError } from "../../core/run.js";
+import { PreflightError } from "../../core/context.js";
 
 export const TICKET_SECTIONS = [
   "What to build",
