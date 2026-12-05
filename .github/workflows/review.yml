@@ -94,10 +94,16 @@ jobs:
           FACTORY_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           FACTORY_GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
           FACTORY_GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
+          # The App's bot login: runs trust the PRs it opens and credit the
+          # human who started implement, never the bot.
+          FACTORY_BOT_LOGIN: ${{ steps.bot.outputs.name }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        # The config comes from the factory checkout (the default branch), not
-        # from the PR, so a PR cannot change the checks that judge it.
+        # The config, and so the check command, comes from the factory checkout
+        # (the default branch), not from the PR. The command runs in the PR
+        # checkout, so the scripts it calls are the PR's: the gate blocks any
+        # agent commit that touches them (protectedPaths), and a human reviews
+        # a PR's own changes to them.
         run: >-
           npx tsx src/cli/main.ts run review --workdir ../pr
           --config software-factory.json

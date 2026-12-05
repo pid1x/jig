@@ -1,20 +1,19 @@
 import type { PullRequestContext } from "../../core/task.js";
+import { commentSection } from "../shared.js";
 
 const ticketSection = ({ tickets }: PullRequestContext): string =>
   tickets.length === 0
     ? "This PR closes no ticket. Judge it against its own description."
     : tickets
-        .map((t) => `### Ticket #${t.number}: ${t.title}\n\n${t.body}`)
+        .map(
+          (ticket) =>
+            `### Ticket #${ticket.number}: ${ticket.title}\n\n${ticket.body}`
+        )
         .join("\n\n");
-
-const commentSection = ({ comments }: PullRequestContext): string =>
-  comments.length === 0
-    ? "No comments yet."
-    : comments.map((c) => `- ${c.author}: ${c.body}`).join("\n");
 
 export const reviewPrompt = (
   context: PullRequestContext,
-  standards: string[]
+  standards: readonly string[]
 ): string => {
   const { pullRequest, diff } = context;
   return `You are reviewing PR #${pullRequest.number} in the checkout you are in.
@@ -37,8 +36,9 @@ Leave findings that need a human decision unfixed, and report each in
 The line is the line number in the file as it stands after your fixes, and
 it must be a line the PR's diff shows (added or context).
 
-Never push, rewrite or amend a commit, and never post to GitHub. The run
-checks and pushes your commits and posts the verdict.
+Never push, rewrite or amend a commit, and never post to the git host or
+ticket tracker. The run checks and pushes your commits and posts the
+verdict.
 
 Answer "pass" only if, with your fixes, the PR is ready for a human to
 merge. Otherwise answer "fail" and give each remaining finding as its own
@@ -54,7 +54,7 @@ ${ticketSection(context)}
 
 ## Comments on the PR by its maintainers
 
-${commentSection(context)}
+${commentSection(context.comments)}
 
 ## Diff against ${pullRequest.baseRef}
 

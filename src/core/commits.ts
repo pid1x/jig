@@ -3,7 +3,7 @@
 // authors them, and the consumer's checks pass on them.
 
 import type { CheckRunner, CommitToPush, GitIdentity } from "./ports.js";
-import type { Action } from "./task.js";
+import { isPushingAction, type Action } from "./task.js";
 
 export class ChecksFailedError extends Error {
   override name = "ChecksFailedError";
@@ -57,7 +57,7 @@ export const planPush = (
     );
   }
   return {
-    actions: actions.map((a) => inAgentOrder(a, commits)),
+    actions: actions.map((action) => inAgentOrder(action, commits)),
     commitAuthor,
     checks,
   };
@@ -80,7 +80,7 @@ export const checkBeforePush = async (
 
 const requireOnePushOfEveryCommit = (actions: Action[], commits: string[]) => {
   const pushes = actions.flatMap(pushedBy);
-  const named = pushes.flatMap((pushed) => pushed.map((c) => c.sha));
+  const named = pushes.flatMap((pushed) => pushed.map((commit) => commit.sha));
   if (pushes.length > 1) {
     throw new UnaccountedCommitsError(
       `The task asked for ${pushes.length} pushes; a run pushes at most once.`
@@ -98,20 +98,12 @@ const requireOnePushOfEveryCommit = (actions: Action[], commits: string[]) => {
   }
 };
 
-type PushingAction = Extract<
-  Action,
-  { kind: "push-commits" | "open-draft-pull-request" }
->;
-
-const isPush = (action: Action): action is PushingAction =>
-  action.kind === "push-commits" || action.kind === "open-draft-pull-request";
-
 // The commits an action pushes, if it pushes any.
 const pushedBy = (action: Action): CommitToPush[][] =>
-  isPush(action) ? [action.commits] : [];
+  isPushingAction(action) ? [action.commits] : [];
 
 const requireCommitsForPullRequests = (actions: Action[]) => {
-  if (actions.some((a) => a.kind === "open-draft-pull-request")) {
+  if (actions.some((action) => action.kind === "open-draft-pull-request")) {
     throw new UnaccountedCommitsError(
       "The agent made no commits, so there is nothing to open a PR from."
     );
@@ -119,8 +111,8 @@ const requireCommitsForPullRequests = (actions: Action[]) => {
 };
 
 const inAgentOrder = (action: Action, commits: string[]): Action => {
-  if (!isPush(action)) return action;
-  const bySha = new Map(action.commits.map((c) => [c.sha, c]));
+  if (!isPushingAction(action)) return action;
+  const bySha = new Map(action.commits.map((commit) => [commit.sha, commit]));
   return {
     ...action,
     commits: commits.flatMap((sha): CommitToPush[] => {

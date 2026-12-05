@@ -3,18 +3,24 @@
 
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { errorMessage } from "../core/blocked.js";
+import { DEFAULT_PROTECTED_PATHS } from "../core/gates.js";
+import { DEFAULT_RUN_LABELS } from "../core/run.js";
+import { DEFAULT_IMPLEMENT_OPTIONS } from "../presets/implement/index.js";
+import { DEFAULT_REVIEW_OPTIONS } from "../presets/review/index.js";
 
 const label = (fallback: string) => z.string().min(1).default(fallback);
 
 const configSchema = z.strictObject({
   labels: z
     .strictObject({
-      implement: label("agent:implement"),
-      review: label("agent:review"),
-      inProgress: label("agent:in-progress"),
-      blocked: label("agent:blocked"),
+      implement: label(DEFAULT_IMPLEMENT_OPTIONS.triggerLabel),
+      review: label(DEFAULT_REVIEW_OPTIONS.triggerLabel),
+      inProgress: label(DEFAULT_RUN_LABELS.inProgress),
+      blocked: label(DEFAULT_RUN_LABELS.blocked),
     })
     .prefault({}),
+  /** The consumer's checks, run before a run pushes commits. */
   checkCommand: z.string().min(1).optional(),
   model: z
     .strictObject({
@@ -22,19 +28,14 @@ const configSchema = z.strictObject({
       access: z.enum(["oauth-token", "api-key"]).default("oauth-token"),
     })
     .prefault({}),
+  /** Globs of the paths no run may change. */
+  protectedPaths: z
+    .array(z.string().min(1))
+    .readonly()
+    .default(DEFAULT_PROTECTED_PATHS),
 });
 
-export type Config = {
-  labels: {
-    implement: string;
-    review: string;
-    inProgress: string;
-    blocked: string;
-  };
-  /** The consumer's checks, run before a run pushes commits. */
-  checkCommand: string | undefined;
-  model: { name: string; access: "oauth-token" | "api-key" };
-};
+export type Config = z.infer<typeof configSchema>;
 
 /** The config file's name, looked up in the directory the CLI runs in. */
 export const DEFAULT_CONFIG_PATH = "software-factory.json";
@@ -58,15 +59,14 @@ export const parseConfig = (text: string, source: string): Config => {
       `${source} is invalid. Fix these fields:\n${z.prettifyError(parsed.error)}`
     );
   }
-  return { ...parsed.data, checkCommand: parsed.data.checkCommand };
+  return parsed.data;
 };
 
 const parseJson = (text: string, source: string): unknown => {
   try {
     return JSON.parse(text);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${source} is not valid JSON: ${reason}`, {
+    throw new Error(`${source} is not valid JSON: ${errorMessage(error)}`, {
       cause: error,
     });
   }

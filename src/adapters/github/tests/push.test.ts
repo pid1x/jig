@@ -1,7 +1,8 @@
 // Pushes with real git into a local bare repository standing in for GitHub.
 
 import { execFile } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -149,6 +150,51 @@ describe("GitHub adapter pushCommits", () => {
     ).toBe("Add a\nAdd a widget");
     expect(await git(remote, "rev-parse", "agent/implement-7-1001-1^")).toBe(
       head
+    );
+  });
+});
+
+// The token must never meet config the agent could have written.
+describe("GitHub adapter pushCommits from a checkout the agent touched", () => {
+  it("runs no hook the agent planted in the checkout", async () => {
+    const { remote, checkout, head, gitHost } = await setUp();
+    const f1 = await commitFile(checkout, "a.ts", "wip 1");
+    const leaked = path.join(path.dirname(remote), "leaked");
+    const hook = path.join(checkout, ".git", "hooks", "pre-push");
+    await writeFile(hook, `#!/bin/sh\nenv > "${leaked}"\n`);
+    await chmod(hook, 0o755);
+
+    await gitHost.pushCommits({
+      workdir: checkout,
+      branch: "widget",
+      expectedHead: head,
+      commits: [{ sha: f1, message: "Add a" }],
+      author: BOT,
+    });
+
+    expect(existsSync(leaked)).toBe(false);
+    expect(await git(remote, "log", "--format=%s", "widget")).toBe(
+      "Add a\nAdd a widget"
+    );
+  });
+
+  it("pushes to its own remote, whatever the checkout's config rewrites", async () => {
+    const { remote, checkout, head, gitHost } = await setUp();
+    const f1 = await commitFile(checkout, "a.ts", "wip 1");
+    const elsewhere = path.join(path.dirname(remote), "elsewhere.git");
+    await git(path.dirname(remote), "init", "-q", "--bare", elsewhere);
+    await git(checkout, "config", `url.${elsewhere}.insteadOf`, remote);
+
+    await gitHost.pushCommits({
+      workdir: checkout,
+      branch: "widget",
+      expectedHead: head,
+      commits: [{ sha: f1, message: "Add a" }],
+      author: BOT,
+    });
+
+    expect(await git(remote, "log", "--format=%s", "widget")).toBe(
+      "Add a\nAdd a widget"
     );
   });
 });

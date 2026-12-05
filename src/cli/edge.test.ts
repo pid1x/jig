@@ -22,6 +22,7 @@ describe("readSettings", () => {
         labels: { review: "bot:review" },
         checkCommand: "make test",
         model: { name: "a-model" },
+        protectedPaths: ["Makefile"],
       }),
       "software-factory.json"
     );
@@ -44,6 +45,8 @@ describe("readSettings", () => {
       runId: undefined,
       checkCommand: "make test",
       commitAuthor: undefined,
+      protectedPaths: ["Makefile"],
+      botLogin: undefined,
     });
   });
 
@@ -61,6 +64,15 @@ describe("readSettings", () => {
       name: "factory[bot]",
       email: "9+factory[bot]@users.noreply.github.com",
     });
+  });
+
+  it("takes the factory bot's login from the environment", () => {
+    const settings = readSettings(
+      { ...env, FACTORY_BOT_LOGIN: "factory[bot]" },
+      defaults
+    );
+
+    expect(settings.botLogin).toBe("factory[bot]");
   });
 
   it("refuses half a git identity", () => {

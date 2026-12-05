@@ -7,7 +7,8 @@
 import { applyActions } from "./actions.js";
 import { blockedComment, errorMessage, type RunStep } from "./blocked.js";
 import { checkBeforePush, planPush } from "./commits.js";
-import { refuseGateChanges } from "./gates.js";
+import { humanToCredit } from "./credit.js";
+import { DEFAULT_PROTECTED_PATHS, refuseGateChanges } from "./gates.js";
 import { prepareTask, type PreparedTask } from "./context.js";
 import { OUTPUT_TAG, parseOutput } from "./output.js";
 import type {
@@ -22,8 +23,6 @@ import type {
 } from "./ports.js";
 import type { AnyTask, TriggerEvent } from "./task.js";
 
-export { PreflightError } from "./context.js";
-
 export type RunSettings = {
   /** Checkout of the subject the agent works in. */
   workdir: string;
@@ -36,7 +35,20 @@ export type RunSettings = {
   runId: string;
   /** Author of commits the run pushes. Needed once an agent commits. */
   commitAuthor?: GitIdentity;
+  /** Globs of the paths no run may change; DEFAULT_PROTECTED_PATHS if unset. */
+  protectedPaths?: readonly string[];
+  /**
+   * The git host login of the factory's own bot. Runs trust PRs it opened,
+   * and never credit it as co-author.
+   */
+  botLogin?: string;
 };
+
+/** The labels a run sets on its subject, unless the consumer names others. */
+export const DEFAULT_RUN_LABELS = {
+  inProgress: "agent:in-progress",
+  blocked: "agent:blocked",
+} satisfies RunSettings["labels"];
 
 export type RunPorts = {
   gitHost: GitHost;
@@ -74,7 +86,10 @@ export const runTask = async <Output>(
     // Re-adding the trigger label is how a maintainer retries a blocked run.
     await ticketTracker.removeLabel(number, settings.labels.blocked);
     await ticketTracker.addLabel(number, settings.labels.inProgress);
-    const prepared = await prepareTask(task, event, ports);
+    const prepared = await prepareTask(task, event, {
+      ...ports,
+      botLogin: settings.botLogin,
+    });
     progress.step = "agent";
     const result = await ports.agent.run({
       workdir: settings.workdir,
@@ -124,12 +139,17 @@ const applyResult = async <Output>(
   await refuseGateChanges(result.commits, {
     gitHost: ports.gitHost,
     workdir: settings.workdir,
+    protectedPaths: settings.protectedPaths ?? DEFAULT_PROTECTED_PATHS,
   });
   progress.step = "checks";
   await checkBeforePush(plan, settings.workdir);
   progress.step = "apply";
   await applyActions(plan.actions, {
     event,
+    coAuthor: humanToCredit(event, {
+      botLogin: settings.botLogin,
+      pullRequest: prepared.pullRequest,
+    }),
     pullRequest: prepared.pullRequest,
     freshBranch: `agent/${task.name}-${event.subject.number}-${settings.runId}`,
     gitHost: ports.gitHost,

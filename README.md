@@ -3,8 +3,10 @@
 An open-source software factory: agent tasks that turn tickets and PRs into
 reviewed, merged code.
 
-> **Status: just started.** One task: review posts a verdict on a PR labelled
-> `agent:review` (`.github/workflows/review.yml`).
+> **Status: just started.** Two tasks: implement opens a draft PR for a
+> ticket labelled `agent:implement` (`.github/workflows/implement.yml`) and
+> labels it `agent:review`; review fixes what it can and posts a verdict on a
+> PR labelled `agent:review` (`.github/workflows/review.yml`).
 
 ## Start slow
 
@@ -44,14 +46,34 @@ uses every default. This repository's own config is
 | `checkCommand`      | none                | Shell command run in the checkout before a run pushes commits. Without it, such runs block. |
 | `model.name`        | `opus`              | The model the agent uses.                                                                   |
 | `model.access`      | `oauth-token`       | `oauth-token` reads `CLAUDE_CODE_OAUTH_TOKEN`, `api-key` reads `ANTHROPIC_API_KEY`.         |
+| `protectedPaths`    | see below           | Globs of paths no run may change; a run whose commits touch one ends blocked.               |
 
 Secrets never go in the config: the model token and the GitHub App token stay
-in the workflow's environment. An unknown option or a bad value fails the run
+in the workflow's environment. So does `FACTORY_BOT_LOGIN`, the App's bot
+login: runs trust the PRs that bot opens, and when it adds `agent:review` to
+one, review credits the human who started implement (recorded in the PR
+body) as co-author, never the bot. An unknown option or a bad value fails the run
 with a message naming the field. The workflow's job-level `if` names the
 trigger label too, so rename a label in both places.
 
 Read the config from a checkout of the default branch, not from the PR under
-review, so a PR cannot change the checks that judge it.
+review, so a PR cannot change the check command. The command still runs in the
+PR's checkout, so the scripts it calls come from the PR: the gate below stops
+the agent from changing them, and a human reviews any PR that does.
+
+### Protected paths
+
+The check command runs in the checkout the agent edited, so the files it
+reads are gates: a run whose commits change one ends blocked with nothing
+pushed. `protectedPaths` lists them as globs from the repository root (`*`
+within one path segment, `**` across segments). The default,
+`DEFAULT_PROTECTED_PATHS` in [src/core/gates.ts](./src/core/gates.ts),
+covers the pre-commit hook (`.husky/**`, `.githooks/**`), `scripts/**`,
+`package.json` and `package-lock.json` (which define `npm run check`),
+`software-factory.json` itself, and the lint, format, test and TypeScript
+configs. A list in the config replaces the default, so keep your hook, your
+check scripts, the manifest that names the check command and
+`software-factory.json` in it.
 
 ## Developing
 

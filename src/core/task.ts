@@ -61,9 +61,6 @@ export type TicketContext = CommonContext & {
   openBlockers: number[];
 };
 
-/** What a task on a PR sees; the name tasks on PRs were written against. */
-export type RunContext = PullRequestContext;
-
 export type ContextOf<Subject extends SubjectKind> = Subject extends "ticket"
   ? TicketContext
   : PullRequestContext;
@@ -92,6 +89,12 @@ export type Action =
       labels: string[];
       commits: CommitToPush[];
     };
+
+/** An action that pushes commits: every action with a `commits` field. */
+export type PushingAction = Extract<Action, { commits: CommitToPush[] }>;
+
+export const isPushingAction = (action: Action): action is PushingAction =>
+  "commits" in action;
 
 export type TaskDefinition<
   Output,

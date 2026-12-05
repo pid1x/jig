@@ -1,6 +1,6 @@
 // Loads what a task sees about its subject and runs the checks that refuse a
 // run before any agent is called. Only text by owners, members and
-// collaborators reaches the agent.
+// collaborators, and PRs the factory's own bot opened, reach the agent.
 
 import { outputInstructions } from "./output.js";
 import type {
@@ -31,7 +31,12 @@ export type PreparedTask<Output> = {
   pullRequest: PullRequest | undefined;
 };
 
-type Sources = { gitHost: GitHost; ticketTracker: TicketTracker };
+type Sources = {
+  gitHost: GitHost;
+  ticketTracker: TicketTracker;
+  /** The factory's own bot; PRs it opened are trusted. */
+  botLogin: string | undefined;
+};
 
 export const prepareTask = async <Output>(
   task: AnyTask<Output>,
@@ -44,7 +49,7 @@ export const prepareTask = async <Output>(
     return { ...bind(task, context), pullRequest: undefined };
   }
   const context = await loadPullRequestContext(task, event, sources);
-  refuseUnsafePullRequest(context);
+  refuseUnsafePullRequest(context, sources.botLogin);
   return { ...bind(task, context), pullRequest: context.pullRequest };
 };
 
@@ -89,10 +94,10 @@ const refuseOutsider = (what: string, author: string) =>
       "own and add the label there."
   );
 
-const refuseUnsafePullRequest = ({
-  pullRequest,
-  tickets,
-}: PullRequestContext) => {
+const refuseUnsafePullRequest = (
+  { pullRequest, tickets }: PullRequestContext,
+  botLogin: string | undefined
+) => {
   if (pullRequest.isFork) {
     throw new PreflightError(
       `PR #${pullRequest.number} comes from a fork. Runs refuse fork PRs, ` +
@@ -100,10 +105,11 @@ const refuseUnsafePullRequest = ({
         "tokens. Push the branch to this repository and add the label again."
     );
   }
-  if (!isTrusted(pullRequest)) {
+  const openedByBot = pullRequest.author === botLogin;
+  if (!openedByBot && !isTrusted(pullRequest)) {
     throw refuseOutsider(`PR #${pullRequest.number}`, pullRequest.author);
   }
-  const outsiderTicket = tickets.find((t) => !isTrusted(t));
+  const outsiderTicket = tickets.find((ticket) => !isTrusted(ticket));
   if (outsiderTicket) {
     throw refuseOutsider(
       `Ticket #${outsiderTicket.number}, which this PR closes,`,
@@ -127,7 +133,7 @@ const loadPullRequestContext = async <Output>(
   const pullRequest = await gitHost.getPullRequest(number);
   const diff = await gitHost.getPullRequestDiff(number);
   const tickets = await Promise.all(
-    pullRequest.closesTickets.map((n) => ticketTracker.getTicket(n))
+    pullRequest.closesTickets.map((ticket) => ticketTracker.getTicket(ticket))
   );
   const comments: Comment[] = [
     ...(await ticketTracker.listComments(number)),

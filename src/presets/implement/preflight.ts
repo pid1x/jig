@@ -1,8 +1,8 @@
 // The checks implement runs before calling the agent: a ticket gets at most
-// one open PR, and waits for the tickets that block it. GitHub links every
-// "#N" in the failure comment.
+// one open PR, and waits for the tickets that block it. The ticket tracker
+// links every "#N" in the failure comment.
 
-import { PreflightError } from "../../core/run.js";
+import { PreflightError } from "../../core/context.js";
 import type { TicketContext } from "../../core/task.js";
 import { requireTicketFormat } from "./format.js";
 

@@ -18,15 +18,13 @@ import type { Agent, Logger } from "../../core/ports.js";
 
 export type SandcastleAgentOptions = {
   logger: Logger;
-  /** Shell commands the agent may never run, e.g. pushing or calling GitHub. */
-  deniedCommands?: string[];
 };
 
-const DEFAULT_DENIED = ["Bash(git push:*)", "Bash(gh:*)", "Bash(curl:*)"];
+// Shell commands the agent may never run: pushing or calling the git host.
+const DENIED_COMMANDS = ["Bash(git push:*)", "Bash(gh:*)", "Bash(curl:*)"];
 
 export const createSandcastleAgent = ({
   logger,
-  deniedCommands = DEFAULT_DENIED,
 }: SandcastleAgentOptions): Agent => ({
   async run(request) {
     const logDir = await mkdtemp(path.join(tmpdir(), "factory-agent-"));
@@ -38,7 +36,7 @@ export const createSandcastleAgent = ({
           permissionMode: "bypassPermissions",
           config: {
             includeCoAuthoredBy: false,
-            permissions: { deny: deniedCommands },
+            permissions: { deny: DENIED_COMMANDS },
           },
         }),
         sandbox: noSandbox(),
@@ -55,13 +53,13 @@ export const createSandcastleAgent = ({
       });
       return {
         rawOutput: result.output,
-        commits: result.commits.map((c) => c.sha),
+        commits: result.commits.map((commit) => commit.sha),
       };
     } catch (error) {
       if (error instanceof StructuredOutputError) {
         return {
           rawOutput: undefined,
-          commits: error.commits.map((c) => c.sha),
+          commits: error.commits.map((commit) => commit.sha),
         };
       }
       throw error;

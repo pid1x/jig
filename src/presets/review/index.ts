@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { defineTask, type TaskDefinition } from "../../core/task.js";
+import { DEFAULT_STANDARDS } from "../shared.js";
 import { reviewPrompt } from "./prompt.js";
 
 export const verdictSchema = z.object({
@@ -55,18 +56,20 @@ export type ReviewOptions = {
   /** Label that starts a review run on a PR. */
   triggerLabel?: string;
   /** Files in the consumer's checkout that hold its coding standards and agent instructions. */
-  standards?: string[];
+  standards?: readonly string[];
 };
 
 export const DEFAULT_REVIEW_OPTIONS = {
   triggerLabel: "agent:review",
-  standards: ["CODING_STANDARDS.md", "AGENTS.md"],
+  standards: DEFAULT_STANDARDS,
 } satisfies Required<ReviewOptions>;
 
 export const verdictComment = ({ verdict, reasons }: Verdict): string =>
-  [`**Review verdict: ${verdict}**`, "", ...reasons.map((r) => `- ${r}`)].join(
-    "\n"
-  );
+  [
+    `**Review verdict: ${verdict}**`,
+    "",
+    ...reasons.map((reason) => `- ${reason}`),
+  ].join("\n");
 
 export const reviewTask = (
   options: ReviewOptions = {}
@@ -87,9 +90,9 @@ export const reviewTask = (
     actions: (verdict) => [
       {
         kind: "push-commits",
-        commits: verdict.fixes.map((f) => ({
-          sha: f.commit,
-          message: f.finding,
+        commits: verdict.fixes.map((fix) => ({
+          sha: fix.commit,
+          message: fix.finding,
         })),
       },
       {
