@@ -1,0 +1,80 @@
+# Wires up the implement task: a maintainer adds `agent:implement` to a
+# ticket, and a run opens a draft PR that closes it, as the factory's GitHub
+# App. The PR gets `agent:review`, which starts review.yml.
+#
+# Human prerequisites: the same App, secrets and variables as review.yml.
+# The App needs contents, issues and pull-requests write, never `workflows`.
+name: implement
+
+on:
+  # Issue events always run the workflow and the factory from the default
+  # branch, the version a human merged.
+  issues:
+    types: [labeled]
+
+# GITHUB_TOKEN gets nothing; every write goes through the App token.
+permissions: {}
+
+jobs:
+  implement:
+    if: github.event.label.name == 'agent:implement'
+    # This repo is public: never run on a self-hosted runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # One run per task per ticket. A run in flight is never cancelled.
+    concurrency:
+      group: factory-implement-ticket-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # Trusted code: the factory from the default branch.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: factory
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: factory/.nvmrc
+      - run: npm ci
+        working-directory: factory
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
+
+      # The checkout the agent works in, also the default branch. The run
+      # pushes its commits from here to a fresh branch with the App token.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: work
+      # The consumer's checks need its dependencies.
+      - run: npm ci
+        working-directory: work
+
+      - name: Git identity of the App bot
+        working-directory: work
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          id=$(gh api "/users/${SLUG}[bot]" --jq .id)
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
+
+      - name: Run implement
+        working-directory: factory
+        env:
+          FACTORY_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          FACTORY_MODEL: ${{ vars.FACTORY_MODEL || 'opus' }}
+          FACTORY_MODEL_ACCESS: ${{ vars.FACTORY_MODEL_ACCESS || 'oauth-token' }}
+          FACTORY_CHECK_COMMAND: npm run check
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npx tsx src/cli/main.ts run implement --workdir ../work
