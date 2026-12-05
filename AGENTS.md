@@ -25,8 +25,8 @@ made-up projects.
 
 ## Changes to the factory get human review
 
-A PR that changes a task (its workflow, prompt or scripts) is merged by a
-human, never by a run. A factory that edits its own checks can switch them off.
+A human merges every PR that changes a task (its workflow, prompt or scripts)
+or a check: a factory that can loosen its own gates will.
 
 ## Agent skills
 
