@@ -46,6 +46,8 @@ export type FakeGitHubSeed = {
    * its head SHA alone.
    */
   branches?: Record<string, string[]>;
+  /** Commit SHA to the paths it changes; other commits change nothing. */
+  changedPaths?: Record<string, string[]>;
 };
 
 // What the fake knows. Labels and comments are copied from the seed so a
@@ -159,7 +161,8 @@ const openDraft = (state: State, draft: DraftPullRequest): number => {
   return number;
 };
 
-const createFakeGitHost = (state: State): GitHost => {
+// Paths of commits come from the seed alone; see createFakeGitHub.
+const createFakeGitHost = (state: State): Omit<GitHost, "changedPaths"> => {
   const { pullRequests, drafts, record } = state;
   const pullRequest = (number: number) => {
     const pr = pullRequests.get(number);
@@ -246,7 +249,11 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
     ...(state.timelines.get(number) ?? []),
   ];
   return {
-    gitHost: createFakeGitHost(state),
+    gitHost: {
+      ...createFakeGitHost(state),
+      changedPaths: async ({ commits }) =>
+        commits.flatMap((sha) => seed.changedPaths?.[sha] ?? []),
+    } satisfies GitHost,
     ticketTracker: createFakeTicketTracker(state),
     labelsOf: (number: number) => [...(state.labels.get(number) ?? [])],
     commentsOn: (number: number) =>
