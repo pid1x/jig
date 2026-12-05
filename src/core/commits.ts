@@ -3,7 +3,7 @@
 // authors them, and the consumer's checks pass on them.
 
 import type { CheckRunner, CommitToPush, GitIdentity } from "./ports.js";
-import type { Action } from "./task.js";
+import { isPushingAction, type Action } from "./task.js";
 
 export class ChecksFailedError extends Error {
   override name = "ChecksFailedError";
@@ -98,17 +98,9 @@ const requireOnePushOfEveryCommit = (actions: Action[], commits: string[]) => {
   }
 };
 
-type PushingAction = Extract<
-  Action,
-  { kind: "push-commits" | "open-draft-pull-request" }
->;
-
-const isPush = (action: Action): action is PushingAction =>
-  action.kind === "push-commits" || action.kind === "open-draft-pull-request";
-
 // The commits an action pushes, if it pushes any.
 const pushedBy = (action: Action): CommitToPush[][] =>
-  isPush(action) ? [action.commits] : [];
+  isPushingAction(action) ? [action.commits] : [];
 
 const requireCommitsForPullRequests = (actions: Action[]) => {
   if (actions.some((action) => action.kind === "open-draft-pull-request")) {
@@ -119,7 +111,7 @@ const requireCommitsForPullRequests = (actions: Action[]) => {
 };
 
 const inAgentOrder = (action: Action, commits: string[]): Action => {
-  if (!isPush(action)) return action;
+  if (!isPushingAction(action)) return action;
   const bySha = new Map(action.commits.map((commit) => [commit.sha, commit]));
   return {
     ...action,

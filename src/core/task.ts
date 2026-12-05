@@ -90,6 +90,12 @@ export type Action =
       commits: CommitToPush[];
     };
 
+/** An action that pushes commits: every action with a `commits` field. */
+export type PushingAction = Extract<Action, { commits: CommitToPush[] }>;
+
+export const isPushingAction = (action: Action): action is PushingAction =>
+  "commits" in action;
+
 export type TaskDefinition<
   Output,
   Subject extends SubjectKind = "pull-request",
