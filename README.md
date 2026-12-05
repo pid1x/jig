@@ -7,9 +7,9 @@ reviewed, merged code.
 
 ## Start slow
 
-Every trigger makes the factory faster, and only automated checks, automated
-review and human review make its output trustworthy. Add one trigger at a
-time, keep a human on every merge, and cap every loop of runs.
+Every trigger is an accelerator. The brakes are automated checks, automated
+review and human review. Add one trigger at a time, keep a human on every
+merge, and cap every loop of runs.
 
 The words used here are defined in [GLOSSARY.md](./GLOSSARY.md).
 
