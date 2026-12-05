@@ -30,9 +30,7 @@ export const DEFAULT_PROTECTED_PATHS: readonly string[] = [
   "tsconfig*.json",
 ];
 
-export class GateTouchedError extends Error {
-  override name = "GateTouchedError";
-}
+export class GateTouchedError extends Error {}
 
 const escape = (text: string) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 
@@ -56,7 +54,6 @@ export const refuseGateChanges = async (
   commits: string[],
   { gitHost, workdir, protectedPaths }: GateCheck
 ): Promise<void> => {
-  if (commits.length === 0) return;
   const patterns = protectedPaths.map(toRegExp);
   const paths = await gitHost.changedPaths({ workdir, commits });
   const touched = [

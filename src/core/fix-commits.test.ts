@@ -38,6 +38,7 @@ type SetUpOptions = {
   commits?: string[];
   checks?: CheckRunner;
   branchTip?: string[];
+  body?: string;
 };
 
 const setUp = ({
@@ -45,13 +46,14 @@ const setUp = ({
   commits,
   checks = passing,
   branchTip,
+  body = "",
 }: SetUpOptions) => {
   const github = createFakeGitHub({
     pullRequests: [
       {
         number: 7,
         title: "Add a widget",
-        body: "",
+        body,
         author: "bob",
         authorAssociation: "MEMBER",
         headRef: "widget",
@@ -112,10 +114,14 @@ const seen = (github: FakeGitHub, outcome: RunOutcome) => ({
 // (no "Fixed" comment) and ends with agent:blocked.
 const blockedWithoutPush = (
   step: string,
-  reason: RegExp,
+  reason: RegExp | string,
   branch = ["abc123"]
 ) => ({
-  outcome: { status: "blocked", step, reason: expect.stringMatching(reason) },
+  outcome: {
+    status: "blocked",
+    step,
+    reason: typeof reason === "string" ? reason : expect.stringMatching(reason),
+  },
   branch,
   comments: [`**The tidy run failed at ${step}.**`],
   labels: ["agent:blocked"],
@@ -164,6 +170,9 @@ describe("runTask with fix commits", () => {
     const outcome = await runTask(tidyTask, input);
 
     expect(ranIn).toEqual(["/tmp/checkout"]);
+    expect(github.commentsOn(7)[0]).toContain(
+      "**What to do**\n\nThe repository's checks failed on the agent's commits"
+    );
     expect(seen(github, outcome)).toEqual(
       blockedWithoutPush(
         "checks",
@@ -204,18 +213,23 @@ describe("runTask with fix commits", () => {
   });
 
   it.each([
-    ["a commit the output does not name", ["f1", "f2"]],
-    ["a fix naming a commit the agent did not make", []],
-  ])("blocks without pushing for %s", async (_, commits) => {
+    ["a commit the output does not name", ["f1"], ["f1", "f2"]],
+    ["a fix naming a commit the agent did not make", ["f1", "f2"], ["f1"]],
+  ])("blocks without pushing for %s", async (_, named, commits) => {
     const { github, input } = setUp({
-      fixes: [{ commit: "f1", summary: "Rename widget to gadget" }],
+      fixes: named.map((commit) => ({ commit, summary: `Fix ${commit}` })),
       commits,
     });
 
     const outcome = await runTask(tidyTask, input);
 
     expect(seen(github, outcome)).toEqual(
-      blockedWithoutPush("validation", /named exactly once/)
+      blockedWithoutPush(
+        "validation",
+        `The agent made commits [${commits.join(", ")}], but the output ` +
+          `names [${named.join(", ")}]. Each commit must be named exactly ` +
+          "once, so nothing was pushed."
+      )
     );
   });
 
@@ -239,7 +253,8 @@ describe("runTask with fix commits", () => {
         ...i,
         ports: { ...i.ports, checks: undefined },
       }),
-      /check runner/,
+      "The agent made commits, but the run has no check runner to check " +
+        "them before pushing. Configure the consumer's check command.",
     ],
     [
       "no commit author",
@@ -247,7 +262,8 @@ describe("runTask with fix commits", () => {
         ...i,
         settings: { ...i.settings, commitAuthor: undefined },
       }),
-      /commit author/,
+      "The agent made commits, but the run has no commit author to push " +
+        "them as. Configure the factory's git identity.",
     ],
   ])(
     "blocks without pushing when the agent committed but the run has %s",
@@ -261,6 +277,37 @@ describe("runTask with fix commits", () => {
       expect(seen(github, outcome)).toEqual(
         blockedWithoutPush("validation", reason)
       );
+    }
+  );
+
+  it.each([
+    [
+      "credits the human the last note in the PR body names",
+      "Fixes #3\n\n<!-- software-factory triggered-by: mallory 6 -->\n\n" +
+        "<!-- software-factory triggered-by: carol 3 -->",
+      "Rename widget to gadget\n\nCo-authored-by: carol <3+carol@users.noreply.github.com>",
+    ],
+    [
+      "credits nobody when the PR body names no human",
+      "Fixes #3",
+      "Rename widget to gadget",
+    ],
+  ])(
+    "when the factory's bot triggered the run, %s",
+    async (_, body, message) => {
+      const { github, input } = setUp({
+        fixes: [{ commit: "f1", summary: "Rename widget to gadget" }],
+        body,
+      });
+      const bot = { login: "factory[bot]", id: 9 };
+
+      await runTask(tidyTask, {
+        ...input,
+        event: { ...input.event, sender: bot },
+        settings: { ...input.settings, botLogin: bot.login },
+      });
+
+      expect(github.commitsOn("widget").at(-1)?.message).toBe(message);
     }
   );
 });

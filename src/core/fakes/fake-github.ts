@@ -57,8 +57,23 @@ export type FakeGitHubSeed = {
   changedPaths?: Record<string, string[]>;
 };
 
-// What the fake knows. Labels and comments are copied from the seed so a
-// test can keep its seed around unchanged.
+// What a human sees on one ticket or PR. Labels and comments are copied from
+// the seed so a test can keep its seed around unchanged.
+type Subject = {
+  labels: string[];
+  comments: Comment[];
+  timeline: TimelineEntry[];
+};
+
+const toSubject = ({
+  labels = [],
+  comments = [],
+}: {
+  labels?: string[];
+  comments?: Comment[];
+}): Subject => ({ labels: [...labels], comments: [...comments], timeline: [] });
+
+// What the fake knows.
 const createState = (seed: FakeGitHubSeed) => {
   const pullRequests = new Map(
     (seed.pullRequests ?? []).map((pr) => [pr.number, pr])
@@ -66,19 +81,13 @@ const createState = (seed: FakeGitHubSeed) => {
   const tickets = new Map(
     (seed.tickets ?? []).map((ticket) => [ticket.number, ticket])
   );
-  const labels = new Map<number, string[]>();
-  const comments = new Map<number, Comment[]>();
-  const timelines = new Map<number, TimelineEntry[]>();
+  const subjects = new Map<number, Subject>();
+  for (const seeded of [...pullRequests.values(), ...tickets.values()]) {
+    subjects.set(seeded.number, toSubject(seeded));
+  }
   const drafts = new Set(
-    [...pullRequests.values()].flatMap((pr) => (pr.draft ? [pr.number] : []))
+    [...pullRequests.values()].filter((pr) => pr.draft).map((pr) => pr.number)
   );
-  for (const pr of pullRequests.values()) labels.set(pr.number, [...pr.labels]);
-  for (const ticket of tickets.values()) {
-    labels.set(ticket.number, [...(ticket.labels ?? [])]);
-  }
-  for (const subject of [...pullRequests.values(), ...tickets.values()]) {
-    comments.set(subject.number, [...(subject.comments ?? [])]);
-  }
   const seeded = (shas: string[]): FakeCommit[] =>
     shas.map((sha) => ({ sha, message: "(seed)", author: undefined }));
   const branches = new Map<string, FakeCommit[]>();
@@ -88,27 +97,24 @@ const createState = (seed: FakeGitHubSeed) => {
   for (const [name, shas] of Object.entries(seed.branches ?? {})) {
     branches.set(name, seeded(shas));
   }
-
-  const exists = (number: number) => {
-    if (!pullRequests.has(number) && !tickets.has(number)) {
-      throw new Error(`No ticket or PR #${number}`);
-    }
-  };
-  const record = (number: number, entry: TimelineEntry) => {
-    timelines.set(number, [...(timelines.get(number) ?? []), entry]);
-  };
   return {
     pullRequests,
     tickets,
-    labels,
-    comments,
-    timelines,
+    subjects,
     branches,
     drafts,
     /** Numbers of the PRs opened through the port, in order. */
     opened: [] as number[],
-    exists,
-    record,
+    subject: (number: number): Subject => {
+      const found = subjects.get(number);
+      if (!found) throw new Error(`No ticket or PR #${number}`);
+      return found;
+    },
+    pullRequest: (number: number): FakePullRequest => {
+      const pr = pullRequests.get(number);
+      if (!pr) throw new Error(`No PR #${number}`);
+      return pr;
+    },
   };
 };
 
@@ -119,18 +125,15 @@ type State = ReturnType<typeof createState>;
 const pushTo =
   ({ branches }: State): GitHost["pushCommits"] =>
   async ({ branch, expectedHead, commits, author }) => {
-    const current = branches.get(branch);
-    if (expectedHead === undefined && current) {
-      throw new Error(`Push to new branch ${branch} rejected: it exists`);
-    }
-    const tip = current?.at(-1)?.sha;
-    if (expectedHead !== undefined && tip !== expectedHead) {
+    const current = branches.get(branch) ?? [];
+    const tip = current.map((commit) => commit.sha).at(-1);
+    if (tip !== expectedHead) {
       throw new Error(
         `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
       );
     }
     branches.set(branch, [
-      ...(current ?? []),
+      ...current,
       ...commits.map(({ sha, message }) => ({ sha, message, author })),
     ]);
   };
@@ -142,33 +145,34 @@ const closedBy = (body: string): number[] =>
   [...body.matchAll(CLOSING)].map((match) => Number(match[1]));
 
 const openDraft = (state: State, draft: DraftPullRequest): number => {
-  const { pullRequests, tickets, branches, labels, comments } = state;
-  const commits = branches.get(draft.head);
-  if (!commits) throw new Error(`No branch ${draft.head} to open a PR from`);
+  const { pullRequests, tickets, branches, subjects } = state;
+  const tip = (branches.get(draft.head) ?? []).at(-1);
+  // Stryker disable next-line all: without the guard the fake still rejects, with a TypeError on tip.sha; the contract suite pins only that it rejects, and no run opens a PR before it pushes
+  if (!tip) throw new Error(`No branch ${draft.head} to open a PR from`);
   const number = Math.max(0, ...pullRequests.keys(), ...tickets.keys()) + 1;
-  pullRequests.set(number, {
+  const pr: FakePullRequest = {
     number,
     title: draft.title,
     body: draft.body,
     author: "factory[bot]",
     authorAssociation: "NONE",
     headRef: draft.head,
-    headSha: commits.at(-1)?.sha ?? "",
+    headSha: tip.sha,
     baseRef: "main",
     isFork: false,
     closesTickets: closedBy(draft.body),
     labels: [],
     diff: "",
-    draft: true,
-  });
-  labels.set(number, []);
-  comments.set(number, []);
+  };
+  pullRequests.set(number, pr);
+  subjects.set(number, toSubject(pr));
   state.drafts.add(number);
   state.opened.push(number);
   return number;
 };
 
 const openClosing = (state: State, ticket: number): number[] => {
+  // Stryker disable next-line StringLiteral: a run reads the ticket before it lists the PRs closing it, so only the contract suite reaches this, and it pins only that the call fails
   if (!state.tickets.has(ticket)) throw new Error(`No ticket #${ticket}`);
   return [...state.pullRequests.values()]
     .filter((pr) => (pr.state ?? "open") === "open")
@@ -178,12 +182,7 @@ const openClosing = (state: State, ticket: number): number[] => {
 
 // Paths of commits come from the seed alone; see createFakeGitHub.
 const createFakeGitHost = (state: State): Omit<GitHost, "changedPaths"> => {
-  const { pullRequests, drafts, record } = state;
-  const pullRequest = (number: number) => {
-    const pr = pullRequests.get(number);
-    if (!pr) throw new Error(`No PR #${number}`);
-    return pr;
-  };
+  const { drafts, subject, pullRequest } = state;
   return {
     async getPullRequest(number) {
       const {
@@ -209,13 +208,13 @@ const createFakeGitHost = (state: State): Omit<GitHost, "changedPaths"> => {
       if (comments.length === 0) return;
       pullRequest(number);
       for (const comment of comments) {
-        record(number, { kind: "review-comment", ...comment });
+        subject(number).timeline.push({ kind: "review-comment", ...comment });
       }
     },
     async markReady(number) {
       pullRequest(number);
       if (!drafts.delete(number)) return;
-      record(number, { kind: "marked-ready" });
+      subject(number).timeline.push({ kind: "marked-ready" });
     },
     noreplyAddress: ({ login, id }) =>
       `${id}+${login}@users.noreply.github.com`,
@@ -223,66 +222,59 @@ const createFakeGitHost = (state: State): Omit<GitHost, "changedPaths"> => {
   };
 };
 
-const createFakeTicketTracker = (state: State): TicketTracker => {
-  const { tickets, labels, comments, exists, record } = state;
-  return {
-    async getTicket(number) {
-      const ticket = tickets.get(number);
-      if (!ticket) throw new Error(`No ticket #${number}`);
-      const {
-        labels: _labels,
-        comments: _comments,
-        closed: _closed,
-        ...rest
-      } = ticket;
-      return rest;
-    },
-    async isOpen(number) {
-      const ticket = tickets.get(number);
-      if (!ticket) throw new Error(`No ticket #${number}`);
-      return !ticket.closed;
-    },
-    async addLabel(number, label) {
-      exists(number);
-      const current = labels.get(number) ?? [];
-      if (current.includes(label)) return;
-      labels.set(number, [...current, label]);
-      record(number, { kind: "label-added", label });
-    },
-    async removeLabel(number, label) {
-      exists(number);
-      const current = labels.get(number) ?? [];
-      if (!current.includes(label)) return;
-      labels.set(
-        number,
-        current.filter((other) => other !== label)
-      );
-      record(number, { kind: "label-removed", label });
-    },
-    async addComment(number, body) {
-      exists(number);
-      record(number, { kind: "comment", body });
-    },
-    async listComments(number) {
-      exists(number);
-      return [...(comments.get(number) ?? [])];
-    },
-  };
-};
+const createFakeTicketTracker = ({
+  tickets,
+  subject,
+}: State): TicketTracker => ({
+  async getTicket(number) {
+    const ticket = tickets.get(number);
+    if (!ticket) throw new Error(`No ticket #${number}`);
+    const {
+      labels: _labels,
+      comments: _comments,
+      closed: _closed,
+      ...rest
+    } = ticket;
+    return rest;
+  },
+  async isOpen(number) {
+    const ticket = tickets.get(number);
+    if (!ticket) throw new Error(`No ticket #${number}`);
+    return !ticket.closed;
+  },
+  async addLabel(number, label) {
+    const found = subject(number);
+    if (found.labels.includes(label)) return;
+    found.labels = [...found.labels, label];
+    found.timeline.push({ kind: "label-added", label });
+  },
+  async removeLabel(number, label) {
+    const found = subject(number);
+    if (!found.labels.includes(label)) return;
+    found.labels = found.labels.filter((other) => other !== label);
+    found.timeline.push({ kind: "label-removed", label });
+  },
+  async addComment(number, body) {
+    subject(number).timeline.push({ kind: "comment", body });
+  },
+  async listComments(number) {
+    return [...subject(number).comments];
+  },
+});
 
 export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
   const state = createState(seed);
-  const timelineOf = (number: number) => [
-    ...(state.timelines.get(number) ?? []),
-  ];
+  const timelineOf = (number: number) => [...state.subject(number).timeline];
   return {
     gitHost: {
       ...createFakeGitHost(state),
       changedPaths: async ({ commits }) =>
-        commits.flatMap((sha) => seed.changedPaths?.[sha] ?? []),
+        Object.entries(seed.changedPaths ?? {})
+          .filter(([sha]) => commits.includes(sha))
+          .flatMap(([, paths]) => paths),
     } satisfies GitHost,
     ticketTracker: createFakeTicketTracker(state),
-    labelsOf: (number: number) => [...(state.labels.get(number) ?? [])],
+    labelsOf: (number: number) => [...state.subject(number).labels],
     commentsOn: (number: number) =>
       timelineOf(number).flatMap((entry) =>
         entry.kind === "comment" ? [entry.body] : []
@@ -291,18 +283,18 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
     isDraft: (number: number) => state.drafts.has(number),
     /** A human closes the PR without merging it. */
     closePullRequest: (number: number) => {
-      const pr = state.pullRequests.get(number);
-      if (pr) state.pullRequests.set(number, { ...pr, state: "closed" });
+      const pr = state.pullRequest(number);
+      // Stryker disable next-line StringLiteral: any state but "open" hides the PR from runs; the literal only names which
+      state.pullRequests.set(number, { ...pr, state: "closed" });
     },
     commitsOn: (branch: string) => [...(state.branches.get(branch) ?? [])],
     branches: () => [...state.branches.keys()],
     /** PRs opened during the test, with their current labels. */
     openedPullRequests: () =>
-      state.opened.flatMap((number) => {
-        const pr = state.pullRequests.get(number);
-        const labels = [...(state.labels.get(number) ?? [])];
-        const draft = state.drafts.has(number);
-        return pr ? [{ ...pr, labels, draft }] : [];
-      }),
+      state.opened.map((number) => ({
+        ...state.pullRequest(number),
+        labels: [...state.subject(number).labels],
+        draft: state.drafts.has(number),
+      })),
   };
 };

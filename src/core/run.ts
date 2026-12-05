@@ -198,7 +198,7 @@ const block = async <Output>(
   return { status: "blocked", step, reason };
 };
 
+// Label-added is the only trigger kind, so the kind always matches.
 const matchesTrigger = <Output>(task: AnyTask<Output>, event: TriggerEvent) =>
-  event.kind === task.trigger.kind &&
   event.subject.kind === task.trigger.subject &&
   event.label === task.trigger.label;

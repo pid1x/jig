@@ -1,3 +1,4 @@
+import { pullRequest } from "./git-host.js";
 import type { ContractCase } from "./index.js";
 
 const BRANCH = "agent/implement-7-1001-1";
@@ -23,6 +24,17 @@ export const draftPullRequestCases: ContractCase[] = [
     operation: "openDraftPullRequest",
     name: "opens a draft PR from a pushed branch against the default branch",
     seed: { tickets: [ticket], branches: { [BRANCH]: ["c1"] } },
+    recording: "open-draft-pull-request",
+    act: ({ gitHost }) => gitHost.openDraftPullRequest(draft),
+    outcome: { resolves: 8 },
+  },
+  {
+    operation: "openDraftPullRequest",
+    name: "numbers the PR after the highest PR when there are no tickets",
+    seed: {
+      pullRequests: [{ ...pullRequest, number: 7 }],
+      branches: { [BRANCH]: ["c1"] },
+    },
     recording: "open-draft-pull-request",
     act: ({ gitHost }) => gitHost.openDraftPullRequest(draft),
     outcome: { resolves: 8 },

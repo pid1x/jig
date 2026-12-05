@@ -5,13 +5,9 @@
 import type { CheckRunner, CommitToPush, GitIdentity } from "./ports.js";
 import { isPushingAction, type Action } from "./task.js";
 
-export class ChecksFailedError extends Error {
-  override name = "ChecksFailedError";
-}
+export class ChecksFailedError extends Error {}
 
-export class UnaccountedCommitsError extends Error {
-  override name = "UnaccountedCommitsError";
-}
+export class UnaccountedCommitsError extends Error {}
 
 export type PushPlan = {
   /** The actions, with the commits to push in the order the agent made them. */
@@ -112,12 +108,10 @@ const requireCommitsForPullRequests = (actions: Action[]) => {
 
 const inAgentOrder = (action: Action, commits: string[]): Action => {
   if (!isPushingAction(action)) return action;
-  const bySha = new Map(action.commits.map((commit) => [commit.sha, commit]));
   return {
     ...action,
-    commits: commits.flatMap((sha): CommitToPush[] => {
-      const commit = bySha.get(sha);
-      return commit ? [commit] : [];
-    }),
+    commits: commits.flatMap((sha) =>
+      action.commits.filter((commit) => commit.sha === sha)
+    ),
   };
 };

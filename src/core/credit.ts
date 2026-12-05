@@ -27,7 +27,8 @@ export const humanToCredit = (
   }: { botLogin: string | undefined; pullRequest: PullRequest | undefined }
 ): Human | undefined => {
   if (sender.login !== botLogin) return sender;
-  const note = [...(pullRequest?.body ?? "").matchAll(NOTE)].at(-1);
+  const notes = pullRequest ? [...pullRequest.body.matchAll(NOTE)] : [];
+  const note = notes.at(-1);
   if (!note) return undefined;
-  return { login: note[1] ?? "", id: Number(note[2]) };
+  return { login: String(note[1]), id: Number(note[2]) };
 };

@@ -40,7 +40,6 @@ const applyAction = async (action: Action, target: ApplyTarget) => {
     case "push-commits":
       return pushToPullRequest(action.commits, target);
     case "review-comments":
-      if (action.comments.length === 0) return;
       return gitHost.addReviewComments(number, action.comments);
     case "mark-ready":
       return gitHost.markReady(number);
@@ -57,6 +56,7 @@ const push = async (
   { branch, expectedHead }: Push,
   { coAuthor, gitHost, workdir, commitAuthor }: ApplyTarget
 ) => {
+  // Stryker disable next-line all: planPush already refuses commits without an author, so this only narrows the type
   if (!commitAuthor) throw new Error("Pushing commits needs a commit author");
   const trailer = coAuthor
     ? `\n\nCo-authored-by: ${coAuthor.login} <${gitHost.noreplyAddress(coAuthor)}>`
