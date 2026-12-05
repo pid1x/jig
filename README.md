@@ -55,7 +55,9 @@ with a message naming the field. The workflow's job-level `if` names the
 trigger label too, so rename a label in both places.
 
 Read the config from a checkout of the default branch, not from the PR under
-review, so a PR cannot change the checks that judge it.
+review, so a PR cannot change the check command. The command still runs in the
+PR's checkout, so the scripts it calls come from the PR: the gate below stops
+the agent from changing them, and a human reviews any PR that does.
 
 ### Protected paths
 
