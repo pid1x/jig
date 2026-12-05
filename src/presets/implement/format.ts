@@ -13,15 +13,18 @@ export const TICKET_SECTIONS = [
 const HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
 
 // Section heading (lower-cased) -> the text under it, up to the next heading.
+// A heading that appears twice gathers the text under both.
 const sectionsOf = (body: string): Map<string, string> => {
   const sections = new Map<string, string>();
   let current: string | undefined;
   for (const line of body.split(/\r?\n/)) {
-    const heading = HEADING.exec(line);
-    if (heading) {
-      current = (heading[1] ?? "").toLowerCase();
-      sections.set(current, sections.get(current) ?? "");
-    } else if (current !== undefined) {
+    const heading = HEADING.exec(line)?.[1];
+    if (heading !== undefined) {
+      current = heading.toLowerCase();
+      continue;
+    }
+    // Stryker disable next-line ConditionalExpression: text above the first heading lands under an undefined key that no reader asks for
+    if (current !== undefined) {
       sections.set(current, `${sections.get(current) ?? ""}${line}\n`);
     }
   }
@@ -30,8 +33,10 @@ const sectionsOf = (body: string): Map<string, string> => {
 
 /** Ticket numbers ("#16") under the ticket's "Blocked by" heading. */
 export const blockersOf = ({ body }: Ticket): number[] => {
-  const text = sectionsOf(body).get("blocked by") ?? "";
-  return [...text.matchAll(/#(\d+)\b/g)].map((match) => Number(match[1]));
+  const text = sectionsOf(body).get("blocked by");
+  return [...(text?.matchAll(/#(\d+)\b/g) ?? [])].map((match) =>
+    Number(match[1])
+  );
 };
 
 const quoted = (names: readonly string[]) =>
