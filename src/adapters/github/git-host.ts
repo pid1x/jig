@@ -4,6 +4,7 @@
 import { z } from "zod";
 import type { GitHost, PullRequest } from "../../core/ports.js";
 import { pushCommits, type PushTarget } from "./push.js";
+import { addReviewComments, markReady } from "./review.js";
 import {
   closingSchema,
   type GitHubClient,
@@ -71,5 +72,8 @@ export const createGitHost = (
     return data.map(toComment);
   },
   pushCommits: (push) => pushCommits(pushTarget, push),
+  addReviewComments: (number, comments) =>
+    addReviewComments({ octokit, repo }, number, comments),
+  markReady: (number) => markReady({ octokit, repo }, number),
   noreplyAddress: ({ login, id }) => `${id}+${login}@users.noreply.github.com`,
 });

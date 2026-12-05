@@ -26,6 +26,27 @@ export const verdictSchema = z.object({
     )
     .default([])
     .describe("One entry per commit you made, one commit per finding"),
+  decisions: z
+    .array(
+      z.object({
+        path: z.string().min(1).describe("File the finding concerns"),
+        line: z
+          .number()
+          .int()
+          .positive()
+          .describe(
+            "Line in the file as it is after your fixes; must be a changed or context line of the PR's diff"
+          ),
+        finding: z
+          .string()
+          .min(1)
+          .describe("What needs a human decision, and the options you see"),
+      })
+    )
+    .default([])
+    .describe(
+      "Findings that need a human decision; each becomes an inline comment"
+    ),
 });
 
 export type Verdict = z.infer<typeof verdictSchema>;
@@ -60,8 +81,9 @@ export const reviewTask = (
     },
     prompt: (context) => reviewPrompt(context, standards),
     output: verdictSchema,
-    // Fixes land before the verdict, so the verdict speaks about the PR as
-    // it now stands.
+    // Fixes land first, so the inline comments and the verdict speak about
+    // the PR as it now stands. Ready comes last: a run that fails earlier
+    // leaves the PR draft.
     actions: (verdict) => [
       {
         kind: "push-commits",
@@ -70,7 +92,16 @@ export const reviewTask = (
           message: f.finding,
         })),
       },
+      {
+        kind: "review-comments",
+        comments: verdict.decisions.map(({ path, line, finding }) => ({
+          path,
+          line,
+          body: finding,
+        })),
+      },
       { kind: "comment", body: verdictComment(verdict) },
+      { kind: "mark-ready" },
     ],
   });
 };
