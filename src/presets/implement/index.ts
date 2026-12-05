@@ -55,7 +55,12 @@ export const implementTask = (
   };
   return defineTask({
     name: "implement",
-    trigger: { kind: "label-added", subject: "ticket", label: triggerLabel },
+    trigger: {
+      // Stryker disable next-line StringLiteral: the Trigger type allows only "label-added" and no run reads the kind, so tsc alone rejects any other literal
+      kind: "label-added",
+      subject: "ticket",
+      label: triggerLabel,
+    },
     preflight: implementPreflight,
     blockedBy: blockersOf,
     prompt: (context) => implementPrompt(context, standards),
