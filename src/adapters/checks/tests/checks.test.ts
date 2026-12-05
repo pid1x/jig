@@ -40,7 +40,15 @@ describe("command check runner", () => {
 
     const { output } = await checks.run(await workdir());
 
-    expect(output.length).toBeLessThanOrEqual(100);
-    expect(output.endsWith("the failure")).toBe(true);
+    expect(output).toHaveLength(100);
+    expect(output.endsWith("4999\n5000\nthe failure")).toBe(true);
+  });
+
+  it("rejects when the checkout does not exist", async () => {
+    const checks = createCommandCheckRunner({ command: "true" });
+
+    await expect(
+      checks.run(path.join(await workdir(), "missing"))
+    ).rejects.toThrow(/ENOENT/);
   });
 });

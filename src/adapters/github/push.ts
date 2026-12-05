@@ -41,8 +41,10 @@ const isolatedGit =
         cwd: repo,
         env: {
           ...process.env,
+          // Stryker disable next-line StringLiteral: git reads an empty value as false, the same as "0"
           GIT_TERMINAL_PROMPT: "0",
           GIT_CONFIG_NOSYSTEM: "1",
+          // Stryker disable next-line StringLiteral: git reads an empty GIT_CONFIG_GLOBAL as no global config, the same as /dev/null
           GIT_CONFIG_GLOBAL: "/dev/null",
           ...env,
         },
@@ -51,17 +53,16 @@ const isolatedGit =
     return stdout.trim();
   };
 
-// A bare repository holding the run's commits (and the expected head) and
-// nothing of the checkout's config.
+// A bare repository in `root` holding the run's commits and nothing of the
+// checkout's config. The expected head comes along as an ancestor of `tip`.
 const cleanRepository = async (
   root: string,
-  { workdir, wanted }: { workdir: string; wanted: string[] }
+  { workdir, tip }: { workdir: string; tip: string }
 ): Promise<Git> => {
-  const repo = path.join(root, "repo.git");
   const hooks = path.join(root, "no-hooks");
   await mkdir(hooks);
-  await isolatedGit(root, hooks)(["init", "-q", "--bare", repo]);
-  const git = isolatedGit(repo, hooks);
+  const git = isolatedGit(root, hooks);
+  await git(["init", "-q", "--bare"]);
   await git([
     "-c",
     "uploadpack.allowAnySHA1InWant=true",
@@ -69,15 +70,17 @@ const cleanRepository = async (
     "-q",
     "--no-tags",
     workdir,
-    ...wanted,
+    tip,
   ]);
   return git;
 };
 
-// Throws unless the commits are exactly the line from `base` to the last.
-const requireLine = async (git: Git, base: string, commits: CommitToPush[]) => {
-  const last = commits.at(-1)?.sha ?? "";
-  const line = (await git(["rev-list", "--reverse", `${base}..${last}`])).split(
+// Throws unless the commits are exactly the line from `base` to `tip`.
+const requireLine = async (
+  git: Git,
+  { base, tip, commits }: { base: string; tip: string; commits: CommitToPush[] }
+) => {
+  const line = (await git(["rev-list", "--reverse", `${base}..${tip}`])).split(
     "\n"
   );
   const named = commits.map((commit) => commit.sha);
@@ -117,18 +120,16 @@ export const pushCommits = async (
   { token, remoteUrl }: PushTarget,
   { workdir, branch, expectedHead, commits, author }: CommitPush
 ): Promise<void> => {
-  const [first] = commits;
-  const last = commits.at(-1);
-  if (!first || !last) return;
+  const [first, ...rest] = commits;
+  if (!first) return;
+  const last = rest.at(-1) ?? first;
+  // Stryker disable next-line StringLiteral: the prefix only names the directory for a human looking in tmp; it is removed when the push ends
   const root = await mkdtemp(path.join(tmpdir(), "factory-push-"));
   try {
-    const git = await cleanRepository(root, {
-      workdir,
-      wanted: [last.sha, ...(expectedHead ? [expectedHead] : [])],
-    });
+    const git = await cleanRepository(root, { workdir, tip: last.sha });
     // A new branch starts at the parent of the run's first commit.
     const base = expectedHead ?? (await git(["rev-parse", `${first.sha}^`]));
-    await requireLine(git, base, commits);
+    await requireLine(git, { base, tip: last.sha, commits });
     const tip = await recreate(git, base, { commits, author });
     const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
     // No --force: git refuses if the branch moved past expectedHead. A new
@@ -139,6 +140,6 @@ export const pushCommits = async (
       GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}`,
     });
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true });
   }
 };

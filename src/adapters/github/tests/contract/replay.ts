@@ -17,6 +17,8 @@ const interactionSchema = z.strictObject({
     accept: z.string().optional(),
     /** Fields the JSON request body must contain. Only checked when recorded. */
     body: z.record(z.string(), z.unknown()).optional(),
+    /** A field the GraphQL query must name. Only checked when recorded. */
+    query: z.string().optional(),
   }),
   response: z.strictObject({
     status: z.number(),
@@ -73,6 +75,10 @@ const mismatches = (
           `got ${JSON.stringify(body[field])}`
       );
     }
+  }
+  const query = z.string().catch("").parse(body["query"]);
+  if (expected.query !== undefined && !query.includes(expected.query)) {
+    problems.push(`${got}: expected a query naming ${expected.query}`);
   }
   return problems;
 };

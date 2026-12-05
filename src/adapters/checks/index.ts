@@ -19,6 +19,7 @@ export const createCommandCheckRunner = ({
       const child = spawn("sh", ["-c", command], { cwd: workdir });
       let output = "";
       const collect = (chunk: Buffer) => {
+        // Stryker disable next-line MethodExpression: the rolling cut only bounds memory on long output; the final slice alone decides what is returned
         output = (output + chunk.toString()).slice(-maxOutput * 2);
       };
       child.stdout.on("data", collect);
