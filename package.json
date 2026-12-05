@@ -1,0 +1,41 @@
+{
+  "name": "software-factory",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Agent tasks that turn tickets and PRs into reviewed, merged code.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "lint": "oxlint -c .oxlintrc.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*": [
+      "prettier --check --ignore-unknown",
+      "node scripts/check-file-tokens.js"
+    ],
+    "*.{js,ts,mjs,cjs,mts,cts}": "oxlint -c .oxlintrc.json --no-error-on-unmatched-pattern"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
