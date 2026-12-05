@@ -41,6 +41,7 @@ type Options = {
   agent?: Agent;
   wrapTracker?: (tracker: TicketTracker) => TicketTracker;
   runUrl?: string | undefined;
+  logs?: unknown[];
 };
 
 const setUp = ({ isFork = false, labels = ["greet"], ...o }: Options) => {
@@ -78,7 +79,7 @@ const setUp = ({ isFork = false, labels = ["greet"], ...o }: Options) => {
       gitHost: github.gitHost,
       ticketTracker: o.wrapTracker ? o.wrapTracker(tracker) : tracker,
       agent: o.agent ?? createFakeAgent({ rawOutput: valid }),
-      logger: { log: () => {} },
+      logger: { log: (entry) => o.logs?.push(entry) },
     },
     settings: "runUrl" in o ? { ...settings, runUrl: o.runUrl } : settings,
   };
@@ -172,5 +173,70 @@ describe("a failed run", () => {
     expect(outcome).toEqual({ status: "finished" });
     expect(github.labelsOf(7)).toEqual([]);
     expect(github.commentsOn(7)).toEqual(["Hi alice"]);
+  });
+
+  it("posts one comment that says what failed, why, what to do and where the log is", async () => {
+    const { github, run } = setUp({ agent: crashingAgent });
+
+    await run();
+
+    expect(github.commentsOn(7)).toEqual([
+      [
+        "**The greet run failed at agent.**",
+        "",
+        "**Why**",
+        "",
+        "The model refused the request: rate limited",
+        "",
+        "**What to do**",
+        "",
+        "The agent stopped with an error. Check the run log; if the cause " +
+          "was passing (a rate limit, a network error), a fresh run is " +
+          "enough. Then add the `greet` label again to start a fresh run.",
+        "",
+        "**Run log**",
+        "",
+        "https://ci.example/runs/42",
+      ].join("\n"),
+    ]);
+  });
+
+  it.each([
+    [{ isFork: true }, "The run refused to start. Fix what the reason"],
+    [
+      { agent: createFakeAgent({}) },
+      "The agent's answer did not match what the task expects",
+    ],
+    [
+      { wrapTracker: failFirstComment },
+      "The validated result could not be written to the git host",
+    ],
+  ] satisfies [Options, string][])(
+    "says what to do for the step it failed at",
+    async (options, whatToDo) => {
+      const { github, run } = setUp(options);
+
+      await run();
+
+      expect(github.commentsOn(7)[0]).toContain(
+        `**What to do**\n\n${whatToDo}`
+      );
+    }
+  );
+
+  it("logs the step and reason it was blocked at", async () => {
+    const logs: unknown[] = [];
+    const { run } = setUp({ agent: crashingAgent, logs });
+
+    await run();
+
+    expect(logs).toContainEqual({
+      level: "error",
+      event: "run.blocked",
+      task: "greet",
+      number: 7,
+      step: "agent",
+      reason: "The model refused the request: rate limited",
+    });
   });
 });

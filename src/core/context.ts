@@ -19,9 +19,7 @@ import type {
   TriggerEvent,
 } from "./task.js";
 
-export class PreflightError extends Error {
-  override name = "PreflightError";
-}
+export class PreflightError extends Error {}
 
 /** A task bound to its loaded context, after every preflight check passed. */
 export type PreparedTask<Output> = {

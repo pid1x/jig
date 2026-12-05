@@ -40,9 +40,12 @@ const pullRequest = (overrides: Partial<FakePullRequest> = {}) => ({
   ...overrides,
 });
 
-const labelAdded = (label = "greet"): LabelAddedEvent => ({
+const labelAdded = (
+  label = "greet",
+  subject: LabelAddedEvent["subject"] = { kind: "pull-request", number: 7 }
+): LabelAddedEvent => ({
   kind: "label-added",
-  subject: { kind: "pull-request", number: 7 },
+  subject,
   label,
   sender: { login: "alice", id: 1 },
 });
@@ -66,6 +69,7 @@ const setUp = (
     ],
   });
   const prompts: string[] = [];
+  const logs: unknown[] = [];
   const input = (event: LabelAddedEvent): RunInput => ({
     event,
     ports: {
@@ -78,7 +82,7 @@ const setUp = (
           return {};
         },
       }),
-      logger: { log: () => {} },
+      logger: { log: (entry) => logs.push(entry) },
     },
     settings: {
       workdir: "/tmp/checkout",
@@ -89,7 +93,7 @@ const setUp = (
       runId: "1",
     },
   });
-  return { github, input, prompts };
+  return { github, input, prompts, logs };
 };
 
 describe("runTask", () => {
@@ -186,9 +190,14 @@ describe("runTask", () => {
     expect(prompts).toEqual([]);
     expect(github.labelsOf(7)).toEqual(["agent:blocked"]);
     expect(github.commentsOn(7)).toHaveLength(1);
-    expect(github.commentsOn(7)[0]).toMatch(
-      /PR #7 was opened by mallory, who is not an owner, member or collaborator/
-    );
+    expect(outcome).toMatchObject({
+      reason:
+        "PR #7 was opened by mallory, who is not an owner, member or " +
+        "collaborator of this repository. Runs only pass text by owners, " +
+        "members and collaborators to the agent, so a stranger cannot " +
+        "instruct it. A collaborator can restate the work in a ticket or PR " +
+        "of their own and add the label there.",
+    });
   });
 
   it("blocks a PR that closes a ticket opened by an outsider without calling the agent", async () => {
@@ -208,4 +217,143 @@ describe("runTask", () => {
       /Ticket #3, which this PR closes, was opened by mallory, who is not an owner, member or collaborator/
     );
   });
+
+  it("blocks a PR from a fork, saying how to run on it instead", async () => {
+    const { input } = setUp(JSON.stringify({ greeting: "Hi" }), {
+      isFork: true,
+    });
+
+    const outcome = await runTask(greetTask, input(labelAdded()));
+
+    expect(outcome).toEqual({
+      status: "blocked",
+      step: "preflight",
+      reason:
+        "PR #7 comes from a fork. Runs refuse fork PRs, because the agent " +
+        "would run a stranger's code with the factory's tokens. Push the " +
+        "branch to this repository and add the label again.",
+    });
+  });
+
+  it("tells the agent the exact shape of the output it must return", async () => {
+    const { input, prompts } = setUp(JSON.stringify({ greeting: "Hi" }));
+
+    await runTask(greetTask, input(labelAdded()));
+
+    expect(prompts[0]).toContain(
+      "When you are done, reply with one JSON object inside <output>\n" +
+        "and </output> tags. It must match this JSON Schema:\n\n{"
+    );
+  });
+
+  it("logs when the run starts and finishes", async () => {
+    const { input, logs } = setUp(JSON.stringify({ greeting: "Hi" }));
+
+    await runTask(greetTask, input(labelAdded()));
+
+    expect(logs).toEqual([
+      { level: "info", event: "run.started", task: "greet", number: 7 },
+      { level: "info", event: "run.finished", task: "greet", number: 7 },
+    ]);
+  });
+
+  it("leaves labels it does not manage on the subject", async () => {
+    const { github, input } = setUp(JSON.stringify({ greeting: "Hi" }), {
+      labels: ["greet", "bug"],
+    });
+
+    await runTask(greetTask, input(labelAdded()));
+
+    expect(github.labelsOf(7)).toEqual(["bug"]);
+  });
+
+  it("ignores its trigger label on a ticket when the task works on PRs", async () => {
+    const { github, input } = setUp(JSON.stringify({ greeting: "Hi" }));
+
+    const outcome = await runTask(
+      greetTask,
+      input(labelAdded("greet", { kind: "ticket", number: 3 }))
+    );
+
+    expect(outcome).toEqual({ status: "skipped" });
+    expect(github.timelineOf(3)).toEqual([]);
+  });
+
+  it("finishes a run on a subject an earlier run left in progress", async () => {
+    const { github, input } = setUp(JSON.stringify({ greeting: "Hi" }), {
+      labels: ["greet", "agent:in-progress"],
+    });
+
+    await runTask(greetTask, input(labelAdded()));
+
+    expect(github.timelineOf(7)).toEqual([
+      { kind: "label-removed", label: "greet" },
+      { kind: "comment", body: "Hi" },
+      { kind: "label-removed", label: "agent:in-progress" },
+    ]);
+  });
+
+  it.each([
+    {
+      when: "a ticket the PR closes is missing",
+      pr: { closesTickets: [99] },
+      event: labelAdded(),
+      reason: "No ticket #99",
+    },
+    {
+      when: "the number is a ticket, not a PR",
+      pr: {},
+      event: labelAdded("greet", { kind: "pull-request", number: 3 }),
+      reason: "No PR #3",
+    },
+  ])("blocks at preflight when $when", async ({ pr, event, reason }) => {
+    const { input, prompts } = setUp(JSON.stringify({ greeting: "Hi" }), pr);
+
+    const outcome = await runTask(greetTask, input(event));
+
+    expect(outcome).toEqual({ status: "blocked", step: "preflight", reason });
+    expect(prompts).toEqual([]);
+  });
+
+  it("fails loudly when it cannot even mark the subject blocked", async () => {
+    const { input } = setUp(JSON.stringify({ greeting: "Hi" }));
+
+    const run = runTask(
+      greetTask,
+      input(labelAdded("greet", { kind: "pull-request", number: 9 }))
+    );
+
+    await expect(run).rejects.toThrow(
+      "The greet run failed at preflight (No ticket or PR #9), and marking " +
+        "#9 blocked failed too: No ticket or PR #9"
+    );
+  });
+
+  it.each([
+    { draft: true, marked: [{ kind: "marked-ready" }] },
+    { draft: false, marked: [] },
+  ])(
+    "marks a PR ready only if it is a draft (draft: $draft)",
+    async ({ draft, marked }) => {
+      const readyTask = defineTask({
+        name: "ready",
+        trigger: {
+          kind: "label-added",
+          subject: "pull-request",
+          label: "greet",
+        },
+        prompt: () => "Mark it ready.",
+        output: z.object({}),
+        actions: () => [{ kind: "mark-ready" }],
+      });
+      const { github, input } = setUp("{}", { draft });
+
+      await runTask(readyTask, input(labelAdded()));
+
+      expect(
+        github.timelineOf(7).filter((entry) => entry.kind === "marked-ready")
+      ).toEqual(marked);
+      expect(github.isDraft(7)).toBe(false);
+    }
+  );
 });

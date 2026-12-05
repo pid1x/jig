@@ -103,6 +103,14 @@ export const gitHostCases: ContractCase[] = [
   },
   {
     operation: "listReviewComments",
+    name: "a PR without review comments lists none",
+    seed: { pullRequests: [pullRequest] },
+    recording: "list-review-comments-none",
+    act: ({ gitHost }) => gitHost.listReviewComments(12),
+    outcome: { resolves: [] },
+  },
+  {
+    operation: "listReviewComments",
     name: "a missing PR fails",
     seed: {},
     recording: "list-review-comments-missing",
@@ -154,6 +162,14 @@ export const gitHostCases: ContractCase[] = [
     seed: { pullRequests: [pullRequest] },
     recording: "add-review-comments-none",
     act: ({ gitHost }) => gitHost.addReviewComments(12, []),
+    outcome: { resolves: undefined },
+  },
+  {
+    operation: "addReviewComments",
+    name: "posting no comments on a missing PR needs no request either",
+    seed: {},
+    recording: "add-review-comments-none",
+    act: ({ gitHost }) => gitHost.addReviewComments(404, []),
     outcome: { resolves: undefined },
   },
   {

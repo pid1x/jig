@@ -13,9 +13,7 @@ export const outputInstructions = (schema: z.ZodType): string =>
     JSON.stringify(z.toJSONSchema(schema), null, 2),
   ].join("\n");
 
-export class InvalidOutputError extends Error {
-  override name = "InvalidOutputError";
-}
+export class InvalidOutputError extends Error {}
 
 export const parseOutput = <Output>(
   schema: z.ZodType<Output>,
