@@ -1,7 +1,7 @@
 # Jig
 
 Build your own software factory: agent tasks that turn tickets and PRs into
-reviewed, merged code, with brakes.
+reviewed, merged code.
 
 A jig (/dʒɪɡ/) is the workshop fixture that guides a tool, so every part comes
 out the same no matter who holds it. Jig does that for agents.
@@ -10,9 +10,9 @@ out the same no matter who holds it. Jig does that for agents.
 
 ## Start slow
 
-Every trigger is an accelerator. The brakes are automated checks, automated
-review and human review. Add one trigger at a time, keep a human on every
-merge, and cap every loop of runs.
+Every trigger makes the factory faster, and only automated checks, automated
+review and human review make its output trustworthy. Add one trigger at a
+time, keep a human on every merge, and cap every loop of runs.
 
 The words used here are defined in [GLOSSARY.md](./GLOSSARY.md).
 
