@@ -1,0 +1,22 @@
+{
+  "source": "Hand-written from GitHub's documented response for POST /repos/{owner}/{repo}/issues/{issue_number}/labels on a number with no issue, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/repos/acme/widgets/issues/404/labels",
+        "body": {
+          "labels": ["agent:in-progress"]
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "message": "Not Found",
+          "documentation_url": "https://docs.github.com/rest/issues/labels#add-labels-to-an-issue",
+          "status": "404"
+        }
+      }
+    }
+  ]
+}
