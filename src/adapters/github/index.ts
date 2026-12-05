@@ -55,11 +55,17 @@ const CLOSING_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
   }
 }`;
 
-const isNotFound = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  "status" in error &&
-  error.status === 404;
+// GitHub answers 404 both for a label the issue does not have and for an
+// issue that does not exist; only the first counts as already removed.
+const labelNotThereSchema = z.object({
+  status: z.literal(404),
+  response: z.object({
+    data: z.object({ message: z.literal("Label does not exist") }),
+  }),
+});
+
+const isLabelNotThere = (error: unknown) =>
+  labelNotThereSchema.safeParse(error).success;
 
 export const createGitHubAdapter = (
   options: GitHubAdapterOptions
@@ -135,7 +141,7 @@ export const createGitHubAdapter = (
           name: label,
         });
       } catch (error) {
-        if (!isNotFound(error)) throw error;
+        if (!isLabelNotThere(error)) throw error;
       }
     },
     async addComment(number, body) {

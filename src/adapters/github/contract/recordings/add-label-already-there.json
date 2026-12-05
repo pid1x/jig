@@ -1,0 +1,28 @@
+{
+  "source": "Hand-written from GitHub's documented response for POST /repos/{owner}/{repo}/issues/{issue_number}/labels with a label the issue already has, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/repos/acme/widgets/issues/7/labels",
+        "body": {
+          "labels": ["agent:implement"]
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": [
+          {
+            "id": 4000,
+            "node_id": "LA_kwDOAAAAAAAAAA0",
+            "url": "https://api.github.com/repos/acme/widgets/labels/agent%3Aimplement",
+            "name": "agent:implement",
+            "color": "0e8a16",
+            "default": false,
+            "description": null
+          }
+        ]
+      }
+    }
+  ]
+}

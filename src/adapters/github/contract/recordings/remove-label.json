@@ -1,0 +1,15 @@
+{
+  "source": "Hand-written from GitHub's documented response for DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "DELETE",
+        "path": "/repos/acme/widgets/issues/7/labels/agent%3Aimplement"
+      },
+      "response": {
+        "status": 200,
+        "body": []
+      }
+    }
+  ]
+}
