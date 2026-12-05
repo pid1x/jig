@@ -38,5 +38,10 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "@ai-hero/sandcastle": "^0.19.0",
+    "@octokit/rest": "^22.0.1",
+    "zod": "^4.6.7"
   }
 }
