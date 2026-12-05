@@ -7,3 +7,5 @@
 .claude/worktrees/
 /.idea/
 .vscode/
+/.stryker-tmp/
+/reports/

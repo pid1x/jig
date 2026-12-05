@@ -12,11 +12,12 @@
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
+    "mutate": "node scripts/mutate-changed.js",
     "lint": "oxlint -c .oxlintrc.json",
     "lint:modules": "node scripts/check-module-tests.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run format:check && npm run lint && npm run lint:modules && npm run typecheck && npm run test",
+    "check": "npm run format:check && npm run lint && npm run lint:modules && npm run typecheck && npm run test && npm run mutate",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -27,6 +28,8 @@
     "*.{js,ts,mjs,cjs,mts,cts}": "oxlint -c .oxlintrc.json --no-error-on-unmatched-pattern"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^26.6.11",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
