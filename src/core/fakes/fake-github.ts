@@ -6,6 +6,7 @@ import type {
   Comment,
   GitHost,
   GitIdentity,
+  LineComment,
   PullRequest,
   Ticket,
   TicketTracker,
@@ -17,13 +18,17 @@ export type FakePullRequest = PullRequest & {
   /** Top-level comments already on the PR. */
   comments?: Comment[];
   reviewComments?: Comment[];
+  /** Defaults to false. */
+  draft?: boolean;
 };
 export type FakeTicket = Ticket & { labels?: string[]; comments?: Comment[] };
 
 export type TimelineEntry =
   | { kind: "label-added"; label: string }
   | { kind: "label-removed"; label: string }
-  | { kind: "comment"; body: string };
+  | { kind: "comment"; body: string }
+  | ({ kind: "review-comment" } & LineComment)
+  | { kind: "marked-ready" };
 
 export type FakeCommit = {
   sha: string;
@@ -54,6 +59,9 @@ const createState = (seed: FakeGitHubSeed) => {
   const labels = new Map<number, string[]>();
   const comments = new Map<number, Comment[]>();
   const timelines = new Map<number, TimelineEntry[]>();
+  const drafts = new Set(
+    [...pullRequests.values()].flatMap((pr) => (pr.draft ? [pr.number] : []))
+  );
   for (const pr of pullRequests.values()) labels.set(pr.number, [...pr.labels]);
   for (const ticket of tickets.values()) {
     labels.set(ticket.number, [...(ticket.labels ?? [])]);
@@ -86,6 +94,7 @@ const createState = (seed: FakeGitHubSeed) => {
     comments,
     timelines,
     branches,
+    drafts,
     exists,
     record,
   };
@@ -93,7 +102,25 @@ const createState = (seed: FakeGitHubSeed) => {
 
 type State = ReturnType<typeof createState>;
 
-const createFakeGitHost = ({ pullRequests, branches }: State): GitHost => {
+const pushTo =
+  ({ branches }: State): GitHost["pushCommits"] =>
+  async ({ branch, expectedHead, commits, author }) => {
+    const current = branches.get(branch);
+    if (!current) throw new Error(`No branch ${branch}`);
+    const tip = current.at(-1)?.sha;
+    if (tip !== expectedHead) {
+      throw new Error(
+        `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
+      );
+    }
+    branches.set(branch, [
+      ...current,
+      ...commits.map(({ sha, message }) => ({ sha, message, author })),
+    ]);
+  };
+
+const createFakeGitHost = (state: State): GitHost => {
+  const { pullRequests, drafts, record } = state;
   const pullRequest = (number: number) => {
     const pr = pullRequests.get(number);
     if (!pr) throw new Error(`No PR #${number}`);
@@ -106,6 +133,7 @@ const createFakeGitHost = ({ pullRequests, branches }: State): GitHost => {
         diff: _diff,
         comments: _comments,
         reviewComments: _reviewComments,
+        draft: _draft,
         ...rest
       } = pullRequest(number);
       return rest;
@@ -116,19 +144,18 @@ const createFakeGitHost = ({ pullRequests, branches }: State): GitHost => {
     async listReviewComments(number) {
       return [...(pullRequest(number).reviewComments ?? [])];
     },
-    async pushCommits({ branch, expectedHead, commits, author }) {
-      const current = branches.get(branch);
-      if (!current) throw new Error(`No branch ${branch}`);
-      const tip = current.at(-1)?.sha;
-      if (tip !== expectedHead) {
-        throw new Error(
-          `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
-        );
+    pushCommits: pushTo(state),
+    async addReviewComments(number, comments) {
+      if (comments.length === 0) return;
+      pullRequest(number);
+      for (const comment of comments) {
+        record(number, { kind: "review-comment", ...comment });
       }
-      branches.set(branch, [
-        ...current,
-        ...commits.map(({ sha, message }) => ({ sha, message, author })),
-      ]);
+    },
+    async markReady(number) {
+      pullRequest(number);
+      if (!drafts.delete(number)) return;
+      record(number, { kind: "marked-ready" });
     },
     noreplyAddress: ({ login, id }) =>
       `${id}+${login}@users.noreply.github.com`,
@@ -186,6 +213,7 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
         entry.kind === "comment" ? [entry.body] : []
       ),
     timelineOf,
+    isDraft: (number: number) => state.drafts.has(number),
     commitsOn: (branch: string) => [...(state.branches.get(branch) ?? [])],
   };
 };

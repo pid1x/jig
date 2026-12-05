@@ -1,0 +1,22 @@
+{
+  "source": "Hand-written from GitHub's documented response for GET /repos/{owner}/{repo}/pulls/{pull_number}, trimmed to draft and node_id. The PR is not a draft, so no mutation is sent. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/acme/widgets/pulls/12"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": 3012,
+          "node_id": "PR_kwDOAAAAAAAAA12",
+          "number": 12,
+          "state": "open",
+          "draft": false,
+          "title": "Count widgets per crate"
+        }
+      }
+    }
+  ]
+}
