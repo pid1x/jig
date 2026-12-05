@@ -8,6 +8,8 @@ order:
 3. `npm run lint:modules`: every module in `src/` has tests
 4. `npm run typecheck`: `tsc` with no emit
 5. `npm run test`: Vitest
+6. `npm run mutate`: Stryker on the lines in `src/` changed against `main`;
+   one surviving mutant fails it
 
 The pre-commit hook refuses any file over 5000 tokens, including one you only
 touched, so editing a large file means splitting it in the same change.
