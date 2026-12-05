@@ -27,9 +27,15 @@ const seed = () =>
     ],
   });
 
+const BOT = {
+  name: "factory[bot]",
+  email: "9+factory[bot]@users.noreply.github.com",
+};
+
 const review = async (
   respond: (request: AgentRequest) => string,
-  task = reviewTask()
+  task = reviewTask(),
+  commits: string[] = []
 ) => {
   const github = seed();
   await runTask(task, {
@@ -42,7 +48,11 @@ const review = async (
     ports: {
       gitHost: github.gitHost,
       ticketTracker: github.ticketTracker,
-      agent: createFakeAgent({ respond: (r) => ({ rawOutput: respond(r) }) }),
+      agent: createFakeAgent({
+        commits,
+        respond: (r) => ({ rawOutput: respond(r) }),
+      }),
+      checks: { run: async () => ({ passed: true, output: "" }) },
       logger: { log: () => {} },
     },
     settings: {
@@ -50,6 +60,7 @@ const review = async (
       model: "a-model",
       credentials: { name: "MODEL_TOKEN", value: "secret" },
       labels: { inProgress: "agent:in-progress" },
+      commitAuthor: BOT,
     },
   });
   return github;
@@ -95,6 +106,53 @@ describe("review preset", () => {
 
     expect(github.commentsOn(12)).toEqual([
       "**Review verdict: pass**\n\n- Saw it all.",
+    ]);
+  });
+
+  it("pushes each fix as its own commit named after the finding, then posts the verdict", async () => {
+    const github = await review(
+      () =>
+        JSON.stringify({
+          verdict: "pass",
+          reasons: ["Fixed both findings."],
+          fixes: [
+            { commit: "c1", finding: "Export count as a const" },
+            { commit: "c2", finding: "Cover count with a test" },
+          ],
+        }),
+      reviewTask(),
+      ["c1", "c2"]
+    );
+
+    const trailer = "Co-authored-by: bob <2+bob@users.noreply.github.com>";
+    expect(github.commitsOn("count-widgets")).toEqual([
+      { sha: "def456", message: "(seed)", author: undefined },
+      {
+        sha: "c1",
+        message: `Export count as a const\n\n${trailer}`,
+        author: BOT,
+      },
+      {
+        sha: "c2",
+        message: `Cover count with a test\n\n${trailer}`,
+        author: BOT,
+      },
+    ]);
+    expect(github.commentsOn(12)).toEqual([
+      "**Review verdict: pass**\n\n- Fixed both findings.",
+    ]);
+  });
+
+  it("asks the agent to commit each fix on its own and never push", async () => {
+    const github = await review(({ prompt }) => {
+      const asks = ["one commit per finding", "Never push"].every((text) =>
+        prompt.includes(text)
+      );
+      return asks ? verdict("pass", ["Asked."]) : verdict("fail", ["?"]);
+    });
+
+    expect(github.commentsOn(12)).toEqual([
+      "**Review verdict: pass**\n\n- Asked.",
     ]);
   });
 
