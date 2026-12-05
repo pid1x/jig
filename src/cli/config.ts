@@ -59,7 +59,7 @@ export const parseConfig = (text: string, source: string): Config => {
       `${source} is invalid. Fix these fields:\n${z.prettifyError(parsed.error)}`
     );
   }
-  return { ...parsed.data, checkCommand: parsed.data.checkCommand };
+  return parsed.data;
 };
 
 const parseJson = (text: string, source: string): unknown => {

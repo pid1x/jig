@@ -61,9 +61,6 @@ export type TicketContext = CommonContext & {
   openBlockers: number[];
 };
 
-/** What a task on a PR sees; the name tasks on PRs were written against. */
-export type RunContext = PullRequestContext;
-
 export type ContextOf<Subject extends SubjectKind> = Subject extends "ticket"
   ? TicketContext
   : PullRequestContext;

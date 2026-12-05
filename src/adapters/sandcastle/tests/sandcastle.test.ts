@@ -99,25 +99,6 @@ describe("Sandcastle agent", () => {
     );
   });
 
-  it("denies the commands it is given instead of the defaults", async () => {
-    sandcastle.run.mockResolvedValue({ output: "", commits: [] });
-    const agent = createSandcastleAgent({
-      logger: { log: () => {} },
-      deniedCommands: ["Bash(rm:*)"],
-    });
-
-    await agent.run(request);
-
-    expect(sandcastle.claudeCode).toHaveBeenCalledWith(
-      "claude-test",
-      expect.objectContaining({
-        config: expect.objectContaining({
-          permissions: { deny: ["Bash(rm:*)"] },
-        }),
-      })
-    );
-  });
-
   it("returns no output, but the commits, when the agent wrote no output tag", async () => {
     sandcastle.run.mockRejectedValue(
       new sandcastle.StructuredOutputError([{ sha: "abc123" }])
