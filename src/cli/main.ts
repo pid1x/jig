@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import { createCommandCheckRunner } from "../adapters/checks/index.js";
 import { createGitHubAdapter } from "../adapters/github/index.js";
 import { createSandcastleAgent } from "../adapters/sandcastle/index.js";
+import { errorMessage } from "../core/blocked.js";
 import type { Logger } from "../core/ports.js";
 import { runTask, type RunInput, type RunSettings } from "../core/run.js";
 import { implementTask } from "../presets/implement/index.js";
@@ -122,7 +123,7 @@ const main = async () => {
     logger.log({
       level: "error",
       event: "run.failed",
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     process.exitCode = 1;
   }

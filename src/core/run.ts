@@ -46,6 +46,12 @@ export type RunSettings = {
   botLogin?: string;
 };
 
+/** The labels a run sets on its subject, unless the consumer names others. */
+export const DEFAULT_RUN_LABELS = {
+  inProgress: "agent:in-progress",
+  blocked: "agent:blocked",
+} satisfies RunSettings["labels"];
+
 export type RunPorts = {
   gitHost: GitHost;
   ticketTracker: TicketTracker;

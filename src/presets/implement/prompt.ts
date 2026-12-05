@@ -1,15 +1,9 @@
 import type { TicketContext } from "../../core/task.js";
-
-const commentSection = ({ comments }: TicketContext): string =>
-  comments.length === 0
-    ? "No comments."
-    : comments
-        .map((comment) => `- ${comment.author}: ${comment.body}`)
-        .join("\n");
+import { commentSection } from "../shared.js";
 
 export const implementPrompt = (
   context: TicketContext,
-  standards: string[]
+  standards: readonly string[]
 ): string => {
   const { ticket } = context;
   return `You are implementing ticket #${ticket.number} in the checkout you are in.
@@ -34,7 +28,7 @@ ${ticket.body}
 
 ## Comments on the ticket by its maintainers
 
-${commentSection(context)}
+${commentSection(context.comments)}
 
 ## Output
 

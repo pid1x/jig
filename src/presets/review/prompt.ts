@@ -1,4 +1,5 @@
 import type { PullRequestContext } from "../../core/task.js";
+import { commentSection } from "../shared.js";
 
 const ticketSection = ({ tickets }: PullRequestContext): string =>
   tickets.length === 0
@@ -10,16 +11,9 @@ const ticketSection = ({ tickets }: PullRequestContext): string =>
         )
         .join("\n\n");
 
-const commentSection = ({ comments }: PullRequestContext): string =>
-  comments.length === 0
-    ? "No comments yet."
-    : comments
-        .map((comment) => `- ${comment.author}: ${comment.body}`)
-        .join("\n");
-
 export const reviewPrompt = (
   context: PullRequestContext,
-  standards: string[]
+  standards: readonly string[]
 ): string => {
   const { pullRequest, diff } = context;
   return `You are reviewing PR #${pullRequest.number} in the checkout you are in.
@@ -59,7 +53,7 @@ ${ticketSection(context)}
 
 ## Comments on the PR by its maintainers
 
-${commentSection(context)}
+${commentSection(context.comments)}
 
 ## Diff against ${pullRequest.baseRef}
 

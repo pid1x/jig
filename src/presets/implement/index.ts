@@ -8,6 +8,8 @@ import { defineTask, type TaskDefinition } from "../../core/task.js";
 import { blockersOf } from "./format.js";
 import { implementPreflight } from "./preflight.js";
 import { implementPrompt } from "./prompt.js";
+import { DEFAULT_REVIEW_OPTIONS } from "../review/index.js";
+import { DEFAULT_STANDARDS } from "../shared.js";
 
 export const pullRequestSchema = z.object({
   commits: z
@@ -35,13 +37,13 @@ export type ImplementOptions = {
   /** Label added to the PR so the review task starts on it. */
   reviewLabel?: string;
   /** Files in the consumer's checkout that hold its coding standards and agent instructions. */
-  standards?: string[];
+  standards?: readonly string[];
 };
 
 export const DEFAULT_IMPLEMENT_OPTIONS = {
   triggerLabel: "agent:implement",
-  reviewLabel: "agent:review",
-  standards: ["CODING_STANDARDS.md", "AGENTS.md"],
+  reviewLabel: DEFAULT_REVIEW_OPTIONS.triggerLabel,
+  standards: DEFAULT_STANDARDS,
 } satisfies Required<ImplementOptions>;
 
 export const implementTask = (

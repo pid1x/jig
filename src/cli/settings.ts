@@ -59,12 +59,7 @@ export type Settings = {
   eventPath: string;
   model: string;
   credentials: ModelCredentials;
-  labels: {
-    inProgress: string;
-    review: string;
-    implement: string;
-    blocked: string;
-  };
+  labels: Config["labels"];
   /** Link to the CI run page, for comments. */
   runUrl: string | undefined;
   /** The CI run and attempt, unique per run; undefined outside CI. */
