@@ -1,0 +1,35 @@
+{
+  "source": "Hand-written from GitHub's documented response for GET /repos/{owner}/{repo}/pulls/{pull_number}/comments, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/acme/widgets/pulls/12/comments"
+      },
+      "response": {
+        "status": 200,
+        "body": [
+          {
+            "id": 6101,
+            "node_id": "PRRC_kwDOAAAAAAAAA6101",
+            "url": "https://api.github.com/repos/acme/widgets/pulls/comments/6101",
+            "html_url": "https://github.com/acme/widgets/pull/12#discussion_r6101",
+            "path": "src/crate.ts",
+            "line": 2,
+            "side": "RIGHT",
+            "commit_id": "a1f0c2d9e8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3",
+            "body": "Name this countWidgetsIn.",
+            "user": {
+              "login": "bob",
+              "id": 102,
+              "type": "User"
+            },
+            "author_association": "COLLABORATOR",
+            "created_at": "2026-11-03T12:00:00Z",
+            "updated_at": "2026-11-03T12:00:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -23,7 +23,11 @@ describe("readSettings", () => {
       eventPath: "/tmp/event.json",
       model: "a-model",
       credentials: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "oauth-secret" },
-      labels: { inProgress: "agent:in-progress", review: "agent:review" },
+      labels: {
+        inProgress: "agent:in-progress",
+        review: "agent:review",
+        blocked: "agent:blocked",
+      },
       runUrl: undefined,
     });
   });
@@ -42,6 +46,7 @@ describe("readSettings", () => {
       ...env,
       FACTORY_LABEL_IN_PROGRESS: "bot:working",
       FACTORY_LABEL_REVIEW: "bot:review",
+      FACTORY_LABEL_BLOCKED: "bot:blocked",
       GITHUB_SERVER_URL: "https://github.com",
       GITHUB_RUN_ID: "99",
     });
@@ -49,6 +54,7 @@ describe("readSettings", () => {
     expect(settings.labels).toEqual({
       inProgress: "bot:working",
       review: "bot:review",
+      blocked: "bot:blocked",
     });
     expect(settings.runUrl).toBe(
       "https://github.com/acme/widgets/actions/runs/99"

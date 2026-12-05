@@ -12,11 +12,12 @@ const DIFF = [
   "",
 ].join("\n");
 
-const countWidgets: FakePullRequest = {
+export const pullRequest: FakePullRequest = {
   number: 12,
   title: "Count widgets per crate",
   body: "Closes #7",
   author: "alice",
+  authorAssociation: "OWNER",
   headRef: "agent/implement-7",
   headSha: "a1f0c2d9e8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3",
   baseRef: "main",
@@ -31,6 +32,7 @@ const fromFork: FakePullRequest = {
   title: "Paint widgets",
   body: "",
   author: "mallory",
+  authorAssociation: "FIRST_TIME_CONTRIBUTOR",
   headRef: "paint",
   headSha: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
   baseRef: "main",
@@ -40,16 +42,24 @@ const fromFork: FakePullRequest = {
   diff: "",
 };
 
+const reviewComments = [
+  {
+    author: "bob",
+    authorAssociation: "COLLABORATOR" as const,
+    body: "Name this countWidgetsIn.",
+  },
+];
+
 const pullRequestOf = ({ labels: _l, diff: _d, ...pr }: FakePullRequest) => pr;
 
 export const gitHostCases: ContractCase[] = [
   {
     operation: "getPullRequest",
     name: "reads a PR with the tickets it closes",
-    seed: { pullRequests: [countWidgets] },
+    seed: { pullRequests: [pullRequest] },
     recording: "get-pull-request",
     act: ({ gitHost }) => gitHost.getPullRequest(12),
-    outcome: { resolves: pullRequestOf(countWidgets) },
+    outcome: { resolves: pullRequestOf(pullRequest) },
   },
   {
     operation: "getPullRequest",
@@ -70,7 +80,7 @@ export const gitHostCases: ContractCase[] = [
   {
     operation: "getPullRequestDiff",
     name: "reads the unified diff",
-    seed: { pullRequests: [countWidgets] },
+    seed: { pullRequests: [pullRequest] },
     recording: "get-pull-request-diff",
     act: ({ gitHost }) => gitHost.getPullRequestDiff(12),
     outcome: { resolves: DIFF },
@@ -81,6 +91,22 @@ export const gitHostCases: ContractCase[] = [
     seed: {},
     recording: "get-pull-request-diff-missing",
     act: ({ gitHost }) => gitHost.getPullRequestDiff(404),
+    outcome: { rejects: true },
+  },
+  {
+    operation: "listReviewComments",
+    name: "lists review comments oldest first, with their authors",
+    seed: { pullRequests: [{ ...pullRequest, reviewComments }] },
+    recording: "list-review-comments",
+    act: ({ gitHost }) => gitHost.listReviewComments(12),
+    outcome: { resolves: reviewComments },
+  },
+  {
+    operation: "listReviewComments",
+    name: "a missing PR fails",
+    seed: {},
+    recording: "list-review-comments-missing",
+    act: ({ gitHost }) => gitHost.listReviewComments(404),
     outcome: { rejects: true },
   },
 ];
