@@ -83,6 +83,9 @@ jobs:
           FACTORY_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           FACTORY_GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
           FACTORY_GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
+          # The App's bot login: runs trust the PRs it opens and credit the
+          # human who started implement, never the bot.
+          FACTORY_BOT_LOGIN: ${{ steps.bot.outputs.name }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         # Labels, the check command and the model come from this config.

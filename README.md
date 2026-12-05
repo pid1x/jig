@@ -47,7 +47,10 @@ uses every default. This repository's own config is
 | `protectedPaths`    | see below           | Globs of paths no run may change; a run whose commits touch one ends blocked.               |
 
 Secrets never go in the config: the model token and the GitHub App token stay
-in the workflow's environment. An unknown option or a bad value fails the run
+in the workflow's environment. So does `FACTORY_BOT_LOGIN`, the App's bot
+login: runs trust the PRs that bot opens, and when it adds `agent:review` to
+one, review credits the human who started implement (recorded in the PR
+body) as co-author, never the bot. An unknown option or a bad value fails the run
 with a message naming the field. The workflow's job-level `if` names the
 trigger label too, so rename a label in both places.
 

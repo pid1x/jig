@@ -7,6 +7,7 @@
 import { applyActions } from "./actions.js";
 import { blockedComment, errorMessage, type RunStep } from "./blocked.js";
 import { checkBeforePush, planPush } from "./commits.js";
+import { humanToCredit } from "./credit.js";
 import { DEFAULT_PROTECTED_PATHS, refuseGateChanges } from "./gates.js";
 import { prepareTask, type PreparedTask } from "./context.js";
 import { OUTPUT_TAG, parseOutput } from "./output.js";
@@ -38,6 +39,11 @@ export type RunSettings = {
   commitAuthor?: GitIdentity;
   /** Globs of the paths no run may change; DEFAULT_PROTECTED_PATHS if unset. */
   protectedPaths?: readonly string[];
+  /**
+   * The git host login of the factory's own bot. Runs trust PRs it opened,
+   * and never credit it as co-author.
+   */
+  botLogin?: string;
 };
 
 export type RunPorts = {
@@ -76,7 +82,10 @@ export const runTask = async <Output>(
     // Re-adding the trigger label is how a maintainer retries a blocked run.
     await ticketTracker.removeLabel(number, settings.labels.blocked);
     await ticketTracker.addLabel(number, settings.labels.inProgress);
-    const prepared = await prepareTask(task, event, ports);
+    const prepared = await prepareTask(task, event, {
+      ...ports,
+      botLogin: settings.botLogin,
+    });
     progress.step = "agent";
     const result = await ports.agent.run({
       workdir: settings.workdir,
@@ -133,6 +142,10 @@ const applyResult = async <Output>(
   progress.step = "apply";
   await applyActions(plan.actions, {
     event,
+    coAuthor: humanToCredit(event, {
+      botLogin: settings.botLogin,
+      pullRequest: prepared.pullRequest,
+    }),
     pullRequest: prepared.pullRequest,
     freshBranch: `agent/${task.name}-${event.subject.number}-${settings.runId}`,
     gitHost: ports.gitHost,

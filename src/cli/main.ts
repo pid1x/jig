@@ -67,6 +67,7 @@ const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
   runId: settings.runId ?? `local-${Date.now()}`,
   commitAuthor: settings.commitAuthor,
   protectedPaths: settings.protectedPaths,
+  botLogin: settings.botLogin,
 });
 
 const runCommand = async (logger: Logger) => {

@@ -36,6 +36,7 @@ const baseSchema = z.object({
   GITHUB_RUN_ATTEMPT: z.string().optional(),
   FACTORY_GIT_AUTHOR_NAME: z.string().min(1).optional(),
   FACTORY_GIT_AUTHOR_EMAIL: z.string().min(1).optional(),
+  FACTORY_BOT_LOGIN: z.string().min(1).optional(),
 });
 
 const settingsSchema = baseSchema.superRefine((env, context) => {
@@ -74,6 +75,8 @@ export type Settings = {
   commitAuthor: GitIdentity | undefined;
   /** Globs of the paths no run may change. */
   protectedPaths: readonly string[];
+  /** The factory's own bot on the git host; runs trust PRs it opened. */
+  botLogin: string | undefined;
 };
 
 export const readSettings = (
@@ -116,5 +119,6 @@ export const readSettings = (
         ? { name: s.FACTORY_GIT_AUTHOR_NAME, email: s.FACTORY_GIT_AUTHOR_EMAIL }
         : undefined,
     protectedPaths: config.protectedPaths,
+    botLogin: s.FACTORY_BOT_LOGIN,
   };
 };
