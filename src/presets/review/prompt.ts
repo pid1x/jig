@@ -26,11 +26,20 @@ ${standards.map((file) => `   - ${file}`).join("\n")}
 2. What: does the diff do what the ticket it closes asks, and nothing else?
    Check every acceptance criterion.
 
-Do not change, commit or push any file. Do not post to GitHub. Your only
-output is the verdict below; the run posts it.
+Fix every finding that needs no human decision, as one commit per finding:
+change only the files that finding needs, then \`git add\` and \`git commit\`
+them before you start the next one. Write any commit message; the run
+replaces it with the finding you report. Report every commit you made in
+\`fixes\`, with its full SHA and the finding it fixes, written as an
+imperative sentence (e.g. "Return early when the list is empty").
+Leave findings that need a human decision unfixed.
 
-Answer "pass" only if the PR is ready for a human to merge. Otherwise answer
-"fail" and give each finding as its own reason, with file and line.
+Never push, rewrite or amend a commit, and never post to GitHub. The run
+checks and pushes your commits and posts the verdict.
+
+Answer "pass" only if, with your fixes, the PR is ready for a human to
+merge. Otherwise answer "fail" and give each remaining finding as its own
+reason, with file and line.
 
 ## PR #${pullRequest.number}: ${pullRequest.title}
 

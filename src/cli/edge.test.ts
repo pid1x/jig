@@ -29,7 +29,30 @@ describe("readSettings", () => {
         blocked: "agent:blocked",
       },
       runUrl: undefined,
+      checkCommand: undefined,
+      commitAuthor: undefined,
     });
+  });
+
+  it("takes the check command and the factory's git identity from the environment", () => {
+    const settings = readSettings({
+      ...env,
+      FACTORY_CHECK_COMMAND: "npm run check",
+      FACTORY_GIT_AUTHOR_NAME: "factory[bot]",
+      FACTORY_GIT_AUTHOR_EMAIL: "9+factory[bot]@users.noreply.github.com",
+    });
+
+    expect(settings.checkCommand).toBe("npm run check");
+    expect(settings.commitAuthor).toEqual({
+      name: "factory[bot]",
+      email: "9+factory[bot]@users.noreply.github.com",
+    });
+  });
+
+  it("refuses half a git identity", () => {
+    expect(() =>
+      readSettings({ ...env, FACTORY_GIT_AUTHOR_NAME: "factory[bot]" })
+    ).toThrow(/FACTORY_GIT_AUTHOR_EMAIL/);
   });
 
   it("reads an API key when model access is set to api-key", () => {

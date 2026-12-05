@@ -5,6 +5,7 @@
 import type {
   Comment,
   GitHost,
+  GitIdentity,
   PullRequest,
   Ticket,
   TicketTracker,
@@ -24,9 +25,21 @@ export type TimelineEntry =
   | { kind: "label-removed"; label: string }
   | { kind: "comment"; body: string };
 
+export type FakeCommit = {
+  sha: string;
+  message: string;
+  /** Undefined for seeded commits. */
+  author: GitIdentity | undefined;
+};
+
 export type FakeGitHubSeed = {
   pullRequests?: FakePullRequest[];
   tickets?: FakeTicket[];
+  /**
+   * Branch name to commit SHAs, oldest first. A PR's head branch defaults to
+   * its head SHA alone.
+   */
+  branches?: Record<string, string[]>;
 };
 
 // What the fake knows. Labels and comments are copied from the seed so a
@@ -48,6 +61,16 @@ const createState = (seed: FakeGitHubSeed) => {
   for (const subject of [...pullRequests.values(), ...tickets.values()]) {
     comments.set(subject.number, [...(subject.comments ?? [])]);
   }
+  const seeded = (shas: string[]): FakeCommit[] =>
+    shas.map((sha) => ({ sha, message: "(seed)", author: undefined }));
+  const branches = new Map<string, FakeCommit[]>();
+  for (const pr of pullRequests.values()) {
+    branches.set(pr.headRef, seeded([pr.headSha]));
+  }
+  for (const [name, shas] of Object.entries(seed.branches ?? {})) {
+    branches.set(name, seeded(shas));
+  }
+
   const exists = (number: number) => {
     if (!pullRequests.has(number) && !tickets.has(number)) {
       throw new Error(`No ticket or PR #${number}`);
@@ -56,12 +79,21 @@ const createState = (seed: FakeGitHubSeed) => {
   const record = (number: number, entry: TimelineEntry) => {
     timelines.set(number, [...(timelines.get(number) ?? []), entry]);
   };
-  return { pullRequests, tickets, labels, comments, timelines, exists, record };
+  return {
+    pullRequests,
+    tickets,
+    labels,
+    comments,
+    timelines,
+    branches,
+    exists,
+    record,
+  };
 };
 
 type State = ReturnType<typeof createState>;
 
-const createFakeGitHost = ({ pullRequests }: State): GitHost => {
+const createFakeGitHost = ({ pullRequests, branches }: State): GitHost => {
   const pullRequest = (number: number) => {
     const pr = pullRequests.get(number);
     if (!pr) throw new Error(`No PR #${number}`);
@@ -84,6 +116,22 @@ const createFakeGitHost = ({ pullRequests }: State): GitHost => {
     async listReviewComments(number) {
       return [...(pullRequest(number).reviewComments ?? [])];
     },
+    async pushCommits({ branch, expectedHead, commits, author }) {
+      const current = branches.get(branch);
+      if (!current) throw new Error(`No branch ${branch}`);
+      const tip = current.at(-1)?.sha;
+      if (tip !== expectedHead) {
+        throw new Error(
+          `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
+        );
+      }
+      branches.set(branch, [
+        ...current,
+        ...commits.map(({ sha, message }) => ({ sha, message, author })),
+      ]);
+    },
+    noreplyAddress: ({ login, id }) =>
+      `${id}+${login}@users.noreply.github.com`,
   };
 };
 
@@ -138,5 +186,6 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
         entry.kind === "comment" ? [entry.body] : []
       ),
     timelineOf,
+    commitsOn: (branch: string) => [...(state.branches.get(branch) ?? [])],
   };
 };

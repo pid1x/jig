@@ -15,6 +15,8 @@ export type GitHubAdapterOptions = {
   repo: string;
   /** Replaces the global fetch; for tests. */
   fetch?: typeof globalThis.fetch;
+  /** Where commits are pushed; defaults to the repository on github.com. */
+  remoteUrl?: string;
 };
 
 export const createGitHubAdapter = (
@@ -29,7 +31,12 @@ export const createGitHubAdapter = (
     repo: { owner: options.owner, repo: options.repo },
   };
   return {
-    gitHost: createGitHost(client),
+    gitHost: createGitHost(client, {
+      token: options.token,
+      remoteUrl:
+        options.remoteUrl ??
+        `https://github.com/${options.owner}/${options.repo}.git`,
+    }),
     ticketTracker: createTicketTracker(client),
   };
 };

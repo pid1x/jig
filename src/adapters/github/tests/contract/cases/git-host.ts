@@ -109,4 +109,30 @@ export const gitHostCases: ContractCase[] = [
     act: ({ gitHost }) => gitHost.listReviewComments(404),
     outcome: { rejects: true },
   },
+  // pushCommits speaks git, not HTTP, so only its no-op case fits this
+  // suite. push.test.ts covers real pushes against a local git remote.
+  {
+    operation: "pushCommits",
+    name: "pushing no commits changes nothing and needs no request",
+    seed: { pullRequests: [pullRequest] },
+    recording: "push-commits-none",
+    act: ({ gitHost }) =>
+      gitHost.pushCommits({
+        workdir: "/nonexistent",
+        branch: pullRequest.headRef,
+        expectedHead: pullRequest.headSha,
+        commits: [],
+        author: { name: "factory[bot]", email: "9+factory[bot]@example.com" },
+      }),
+    outcome: { resolves: undefined },
+  },
+  {
+    operation: "noreplyAddress",
+    name: "credits a user by their GitHub noreply address",
+    seed: {},
+    recording: "noreply-address",
+    act: async ({ gitHost }) =>
+      gitHost.noreplyAddress({ login: "alice", id: 1 }),
+    outcome: { resolves: "1+alice@users.noreply.github.com" },
+  },
 ];

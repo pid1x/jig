@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { createCommandCheckRunner } from "../adapters/checks/index.js";
 import { createGitHubAdapter } from "../adapters/github/index.js";
 import { createSandcastleAgent } from "../adapters/sandcastle/index.js";
 import type { Logger } from "../core/ports.js";
@@ -44,6 +45,7 @@ const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
     blocked: settings.labels.blocked,
   },
   runUrl: settings.runUrl,
+  commitAuthor: settings.commitAuthor,
 });
 
 const runCommand = async (logger: Logger) => {
@@ -69,6 +71,9 @@ const runCommand = async (logger: Logger) => {
       gitHost: github.gitHost,
       ticketTracker: github.ticketTracker,
       agent: createSandcastleAgent({ logger }),
+      checks: settings.checkCommand
+        ? createCommandCheckRunner({ command: settings.checkCommand })
+        : undefined,
       logger,
     },
     settings: toRunSettings(settings, workdir),

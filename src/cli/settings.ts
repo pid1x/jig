@@ -2,7 +2,7 @@
 // once, here, with every missing value named in one error.
 
 import { z } from "zod";
-import type { ModelCredentials } from "../core/ports.js";
+import type { GitIdentity, ModelCredentials } from "../core/ports.js";
 
 /** Which env var holds model access, per FACTORY_MODEL_ACCESS. */
 const MODEL_TOKEN_ENV = {
@@ -38,6 +38,21 @@ const baseSchema = z.object({
   FACTORY_LABEL_BLOCKED: z.string().min(1).default("agent:blocked"),
   GITHUB_SERVER_URL: z.string().optional(),
   GITHUB_RUN_ID: z.string().optional(),
+  FACTORY_CHECK_COMMAND: z.string().min(1).optional(),
+  FACTORY_GIT_AUTHOR_NAME: z.string().min(1).optional(),
+  FACTORY_GIT_AUTHOR_EMAIL: z.string().min(1).optional(),
+});
+
+const settingsSchema = baseSchema.superRefine((env, context) => {
+  const name = env.FACTORY_GIT_AUTHOR_NAME;
+  const email = env.FACTORY_GIT_AUTHOR_EMAIL;
+  if ((name === undefined) === (email === undefined)) return;
+  const missing = name ? "FACTORY_GIT_AUTHOR_EMAIL" : "FACTORY_GIT_AUTHOR_NAME";
+  context.addIssue({
+    code: "custom",
+    path: [missing],
+    message: `${missing} is not set; set both parts of the git identity or neither`,
+  });
 });
 
 export type Settings = {
@@ -51,6 +66,10 @@ export type Settings = {
   labels: { inProgress: string; review: string; blocked: string };
   /** Link to the CI run page, for comments. */
   runUrl: string | undefined;
+  /** The consumer's checks, run before the run pushes commits. */
+  checkCommand: string | undefined;
+  /** The factory's git identity, author of commits the run pushes. */
+  commitAuthor: GitIdentity | undefined;
 };
 
 export const readSettings = (
@@ -59,7 +78,7 @@ export const readSettings = (
   const access =
     env.FACTORY_MODEL_ACCESS === "api-key" ? "api-key" : "oauth-token";
   const tokenName = MODEL_TOKEN_ENV[access];
-  const parsed = baseSchema.safeParse(env);
+  const parsed = settingsSchema.safeParse(env);
   const token = required(tokenName).safeParse(env[tokenName]);
   if (!parsed.success || !token.success) {
     const problems = [
@@ -88,6 +107,11 @@ export const readSettings = (
     runUrl:
       s.GITHUB_SERVER_URL && s.GITHUB_RUN_ID
         ? `${s.GITHUB_SERVER_URL}/${s.GITHUB_REPOSITORY}/actions/runs/${s.GITHUB_RUN_ID}`
+        : undefined,
+    checkCommand: s.FACTORY_CHECK_COMMAND,
+    commitAuthor:
+      s.FACTORY_GIT_AUTHOR_NAME && s.FACTORY_GIT_AUTHOR_EMAIL
+        ? { name: s.FACTORY_GIT_AUTHOR_NAME, email: s.FACTORY_GIT_AUTHOR_EMAIL }
         : undefined,
   };
 };

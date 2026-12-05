@@ -46,12 +46,36 @@ export type Ticket = {
   authorAssociation: AuthorAssociation;
 };
 
+/** Who a commit names: the git host's user or bot. */
+export type GitIdentity = { name: string; email: string };
+
+/** A local commit to push, with the message it must carry. */
+export type CommitToPush = { sha: string; message: string };
+
+export type CommitPush = {
+  /** Checkout that holds the commits. */
+  workdir: string;
+  branch: string;
+  /** The tip the branch must still have; the commits go on top of it. */
+  expectedHead: string;
+  /** Oldest first; each is pushed with its message, authored by `author`. */
+  commits: CommitToPush[];
+  author: GitIdentity;
+};
+
 export type GitHost = {
   getPullRequest(number: number): Promise<PullRequest>;
   /** Unified diff of the PR against its base. */
   getPullRequestDiff(number: number): Promise<string>;
   /** Review comments on lines of the PR's diff, oldest first. */
   listReviewComments(number: number): Promise<Comment[]>;
+  /**
+   * Adds commits to a branch without force. Throws if the branch has moved
+   * past `expectedHead`, leaving it unchanged.
+   */
+  pushCommits(push: CommitPush): Promise<void>;
+  /** The address that credits a user in a Co-authored-by trailer. */
+  noreplyAddress(user: { login: string; id: number }): string;
 };
 
 export type TicketTracker = {
@@ -86,6 +110,13 @@ export type AgentResult = {
 
 export type Agent = {
   run(request: AgentRequest): Promise<AgentResult>;
+};
+
+export type CheckResult = { passed: boolean; output: string };
+
+/** Runs the consumer's own checks in a checkout. */
+export type CheckRunner = {
+  run(workdir: string): Promise<CheckResult>;
 };
 
 export type LogEntry = {
