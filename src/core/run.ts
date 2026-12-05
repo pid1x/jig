@@ -5,6 +5,8 @@
 import { OUTPUT_TAG, outputInstructions, parseOutput } from "./output.js";
 import type {
   Agent,
+  AuthorAssociation,
+  Comment,
   GitHost,
   Logger,
   ModelCredentials,
@@ -82,13 +84,44 @@ export class PreflightError extends Error {
   override name = "PreflightError";
 }
 
+const TRUSTED: readonly AuthorAssociation[] = [
+  "OWNER",
+  "MEMBER",
+  "COLLABORATOR",
+];
+
+const isTrusted = ({
+  authorAssociation,
+}: {
+  authorAssociation: AuthorAssociation;
+}) => TRUSTED.includes(authorAssociation);
+
+const refuseOutsider = (what: string, author: string) =>
+  new PreflightError(
+    `${what} was opened by ${author}, who is not an owner, member or ` +
+      "collaborator of this repository. Runs only pass text by owners, " +
+      "members and collaborators to the agent, so a stranger cannot instruct " +
+      "it. A collaborator can restate the work in a ticket or PR of their " +
+      "own and add the label there."
+  );
+
 // Checks that refuse a run before any agent is called.
-const preflight = ({ pullRequest }: RunContext) => {
+const preflight = ({ pullRequest, tickets }: RunContext) => {
   if (pullRequest.isFork) {
     throw new PreflightError(
       `PR #${pullRequest.number} comes from a fork. Runs refuse fork PRs, ` +
         "because the agent would run a stranger's code with the factory's " +
         "tokens. Push the branch to this repository and add the label again."
+    );
+  }
+  if (!isTrusted(pullRequest)) {
+    throw refuseOutsider(`PR #${pullRequest.number}`, pullRequest.author);
+  }
+  const outsiderTicket = tickets.find((t) => !isTrusted(t));
+  if (outsiderTicket) {
+    throw refuseOutsider(
+      `Ticket #${outsiderTicket.number}, which this PR closes,`,
+      outsiderTicket.author
     );
   }
 };
@@ -104,10 +137,15 @@ const loadContext = async <Output>(
   const tickets = await Promise.all(
     pullRequest.closesTickets.map((n) => ticketTracker.getTicket(n))
   );
+  const comments: Comment[] = [
+    ...(await ticketTracker.listComments(number)),
+    ...(await gitHost.listReviewComments(number)),
+  ];
   return {
     pullRequest,
     diff,
     tickets,
+    comments: comments.filter(isTrusted),
     sender: event.sender,
     outputInstructions: outputInstructions(task.output),
   };
