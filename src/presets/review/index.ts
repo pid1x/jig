@@ -64,9 +64,11 @@ export const DEFAULT_REVIEW_OPTIONS = {
 } satisfies Required<ReviewOptions>;
 
 export const verdictComment = ({ verdict, reasons }: Verdict): string =>
-  [`**Review verdict: ${verdict}**`, "", ...reasons.map((r) => `- ${r}`)].join(
-    "\n"
-  );
+  [
+    `**Review verdict: ${verdict}**`,
+    "",
+    ...reasons.map((reason) => `- ${reason}`),
+  ].join("\n");
 
 export const reviewTask = (
   options: ReviewOptions = {}
@@ -87,9 +89,9 @@ export const reviewTask = (
     actions: (verdict) => [
       {
         kind: "push-commits",
-        commits: verdict.fixes.map((f) => ({
-          sha: f.commit,
-          message: f.finding,
+        commits: verdict.fixes.map((fix) => ({
+          sha: fix.commit,
+          message: fix.finding,
         })),
       },
       {

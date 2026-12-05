@@ -55,13 +55,13 @@ export const createSandcastleAgent = ({
       });
       return {
         rawOutput: result.output,
-        commits: result.commits.map((c) => c.sha),
+        commits: result.commits.map((commit) => commit.sha),
       };
     } catch (error) {
       if (error instanceof StructuredOutputError) {
         return {
           rawOutput: undefined,
-          commits: error.commits.map((c) => c.sha),
+          commits: error.commits.map((commit) => commit.sha),
         };
       }
       throw error;

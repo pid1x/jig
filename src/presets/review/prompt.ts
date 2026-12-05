@@ -4,13 +4,18 @@ const ticketSection = ({ tickets }: PullRequestContext): string =>
   tickets.length === 0
     ? "This PR closes no ticket. Judge it against its own description."
     : tickets
-        .map((t) => `### Ticket #${t.number}: ${t.title}\n\n${t.body}`)
+        .map(
+          (ticket) =>
+            `### Ticket #${ticket.number}: ${ticket.title}\n\n${ticket.body}`
+        )
         .join("\n\n");
 
 const commentSection = ({ comments }: PullRequestContext): string =>
   comments.length === 0
     ? "No comments yet."
-    : comments.map((c) => `- ${c.author}: ${c.body}`).join("\n");
+    : comments
+        .map((comment) => `- ${comment.author}: ${comment.body}`)
+        .join("\n");
 
 export const reviewPrompt = (
   context: PullRequestContext,

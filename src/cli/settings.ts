@@ -95,30 +95,33 @@ export const readSettings = (
       `The factory is missing settings. Set them in the workflow:\n${problems.join("\n")}`
     );
   }
-  const s = parsed.data;
-  const [owner = "", repo = ""] = s.GITHUB_REPOSITORY.split("/");
+  const values = parsed.data;
+  const [owner = "", repo = ""] = values.GITHUB_REPOSITORY.split("/");
   return {
-    githubToken: s.FACTORY_GITHUB_TOKEN,
+    githubToken: values.FACTORY_GITHUB_TOKEN,
     owner,
     repo,
-    eventName: s.GITHUB_EVENT_NAME,
-    eventPath: s.GITHUB_EVENT_PATH,
+    eventName: values.GITHUB_EVENT_NAME,
+    eventPath: values.GITHUB_EVENT_PATH,
     model: config.model.name,
     credentials: { name: tokenName, value: token.data },
     labels: config.labels,
     runUrl:
-      s.GITHUB_SERVER_URL && s.GITHUB_RUN_ID
-        ? `${s.GITHUB_SERVER_URL}/${s.GITHUB_REPOSITORY}/actions/runs/${s.GITHUB_RUN_ID}`
+      values.GITHUB_SERVER_URL && values.GITHUB_RUN_ID
+        ? `${values.GITHUB_SERVER_URL}/${values.GITHUB_REPOSITORY}/actions/runs/${values.GITHUB_RUN_ID}`
         : undefined,
-    runId: s.GITHUB_RUN_ID
-      ? `${s.GITHUB_RUN_ID}-${s.GITHUB_RUN_ATTEMPT ?? "1"}`
+    runId: values.GITHUB_RUN_ID
+      ? `${values.GITHUB_RUN_ID}-${values.GITHUB_RUN_ATTEMPT ?? "1"}`
       : undefined,
     checkCommand: config.checkCommand,
     commitAuthor:
-      s.FACTORY_GIT_AUTHOR_NAME && s.FACTORY_GIT_AUTHOR_EMAIL
-        ? { name: s.FACTORY_GIT_AUTHOR_NAME, email: s.FACTORY_GIT_AUTHOR_EMAIL }
+      values.FACTORY_GIT_AUTHOR_NAME && values.FACTORY_GIT_AUTHOR_EMAIL
+        ? {
+            name: values.FACTORY_GIT_AUTHOR_NAME,
+            email: values.FACTORY_GIT_AUTHOR_EMAIL,
+          }
         : undefined,
     protectedPaths: config.protectedPaths,
-    botLogin: s.FACTORY_BOT_LOGIN,
+    botLogin: values.FACTORY_BOT_LOGIN,
   };
 };

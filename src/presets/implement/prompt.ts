@@ -3,7 +3,9 @@ import type { TicketContext } from "../../core/task.js";
 const commentSection = ({ comments }: TicketContext): string =>
   comments.length === 0
     ? "No comments."
-    : comments.map((c) => `- ${c.author}: ${c.body}`).join("\n");
+    : comments
+        .map((comment) => `- ${comment.author}: ${comment.body}`)
+        .join("\n");
 
 export const implementPrompt = (
   context: TicketContext,

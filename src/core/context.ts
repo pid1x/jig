@@ -109,7 +109,7 @@ const refuseUnsafePullRequest = (
   if (!openedByBot && !isTrusted(pullRequest)) {
     throw refuseOutsider(`PR #${pullRequest.number}`, pullRequest.author);
   }
-  const outsiderTicket = tickets.find((t) => !isTrusted(t));
+  const outsiderTicket = tickets.find((ticket) => !isTrusted(ticket));
   if (outsiderTicket) {
     throw refuseOutsider(
       `Ticket #${outsiderTicket.number}, which this PR closes,`,
@@ -133,7 +133,7 @@ const loadPullRequestContext = async <Output>(
   const pullRequest = await gitHost.getPullRequest(number);
   const diff = await gitHost.getPullRequestDiff(number);
   const tickets = await Promise.all(
-    pullRequest.closesTickets.map((n) => ticketTracker.getTicket(n))
+    pullRequest.closesTickets.map((ticket) => ticketTracker.getTicket(ticket))
   );
   const comments: Comment[] = [
     ...(await ticketTracker.listComments(number)),

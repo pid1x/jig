@@ -35,7 +35,7 @@ export const blockersOf = ({ body }: Ticket): number[] => {
 };
 
 const quoted = (names: readonly string[]) =>
-  names.map((n) => `"${n}"`).join(", ");
+  names.map((name) => `"${name}"`).join(", ");
 
 export const requireTicketFormat = ({ number, body }: Ticket): void => {
   const sections = sectionsOf(body);
