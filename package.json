@@ -12,11 +12,12 @@
     "typecheck": "tsc",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "lint": "oxlint -c .oxlintrc.json",
+    "lint": "oxlint -c .oxlintrc.json && npm run lint:imports",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test",
-    "prepare": "husky"
+    "prepare": "husky",
+    "lint:imports": "tsx scripts/check-inward-imports.ts"
   },
   "lint-staged": {
     "*": [
