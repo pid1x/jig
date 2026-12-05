@@ -21,8 +21,15 @@ export type FakePullRequest = PullRequest & {
   reviewComments?: Comment[];
   /** Defaults to false. */
   draft?: boolean;
+  /** Defaults to "open". */
+  state?: "open" | "closed" | "merged";
 };
-export type FakeTicket = Ticket & { labels?: string[]; comments?: Comment[] };
+export type FakeTicket = Ticket & {
+  labels?: string[];
+  comments?: Comment[];
+  /** Defaults to false. */
+  closed?: boolean;
+};
 
 export type TimelineEntry =
   | { kind: "label-added"; label: string }
@@ -159,6 +166,14 @@ const openDraft = (state: State, draft: DraftPullRequest): number => {
   return number;
 };
 
+const openClosing = (state: State, ticket: number): number[] => {
+  if (!state.tickets.has(ticket)) throw new Error(`No ticket #${ticket}`);
+  return [...state.pullRequests.values()]
+    .filter((pr) => (pr.state ?? "open") === "open")
+    .filter((pr) => pr.closesTickets.includes(ticket))
+    .map((pr) => pr.number);
+};
+
 const createFakeGitHost = (state: State): GitHost => {
   const { pullRequests, drafts, record } = state;
   const pullRequest = (number: number) => {
@@ -174,10 +189,12 @@ const createFakeGitHost = (state: State): GitHost => {
         comments: _comments,
         reviewComments: _reviewComments,
         draft: _draft,
+        state: _state,
         ...rest
       } = pullRequest(number);
       return rest;
     },
+    listOpenPullRequestsClosing: async (ticket) => openClosing(state, ticket),
     async getPullRequestDiff(number) {
       return pullRequest(number).diff;
     },
@@ -209,8 +226,18 @@ const createFakeTicketTracker = (state: State): TicketTracker => {
     async getTicket(number) {
       const ticket = tickets.get(number);
       if (!ticket) throw new Error(`No ticket #${number}`);
-      const { labels: _labels, comments: _comments, ...rest } = ticket;
+      const {
+        labels: _labels,
+        comments: _comments,
+        closed: _closed,
+        ...rest
+      } = ticket;
       return rest;
+    },
+    async isOpen(number) {
+      const ticket = tickets.get(number);
+      if (!ticket) throw new Error(`No ticket #${number}`);
+      return !ticket.closed;
     },
     async addLabel(number, label) {
       exists(number);
@@ -255,6 +282,11 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
       ),
     timelineOf,
     isDraft: (number: number) => state.drafts.has(number),
+    /** A human closes the PR without merging it. */
+    closePullRequest: (number: number) => {
+      const pr = state.pullRequests.get(number);
+      if (pr) state.pullRequests.set(number, { ...pr, state: "closed" });
+    },
     commitsOn: (branch: string) => [...(state.branches.get(branch) ?? [])],
     branches: () => [...state.branches.keys()],
     /** PRs opened during the test, with their current labels. */

@@ -146,15 +146,27 @@ const loadPullRequestContext = async <Output>(
 const loadTicketContext = async <Output>(
   task: TaskDefinition<Output, "ticket">,
   event: TriggerEvent,
-  { ticketTracker }: Sources
+  { gitHost, ticketTracker }: Sources
 ): Promise<TicketContext> => {
   const number = event.subject.number;
   const ticket = await ticketTracker.getTicket(number);
   const comments = await ticketTracker.listComments(number);
   return {
     ticket,
+    openPullRequests: await gitHost.listOpenPullRequestsClosing(number),
+    openBlockers: await openOf(task.blockedBy?.(ticket) ?? [], ticketTracker),
     comments: comments.filter(isTrusted),
     sender: event.sender,
     outputInstructions: outputInstructions(task.output),
   };
+};
+
+const openOf = async (
+  numbers: number[],
+  ticketTracker: TicketTracker
+): Promise<number[]> => {
+  const open = await Promise.all(
+    numbers.map((number) => ticketTracker.isOpen(number))
+  );
+  return numbers.filter((_, index) => open[index]);
 };
