@@ -2,6 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_PROTECTED_PATHS } from "../core/gates.js";
 import { parseConfig, readConfig } from "./config.js";
 
 describe("readConfig", () => {
@@ -41,7 +42,28 @@ describe("parseConfig", () => {
       },
       checkCommand: undefined,
       model: { name: "opus", access: "oauth-token" },
+      protectedPaths: DEFAULT_PROTECTED_PATHS,
     });
+  });
+
+  it("protects the hook, the check scripts and this config file by default", () => {
+    expect(parseConfig("{}", "factory.json").protectedPaths).toEqual(
+      expect.arrayContaining([
+        ".husky/**",
+        "package.json",
+        "package-lock.json",
+        "software-factory.json",
+      ])
+    );
+  });
+
+  it("takes the protected paths from the file, replacing the default", () => {
+    const text = JSON.stringify({ protectedPaths: ["Makefile", "ci/**"] });
+
+    expect(parseConfig(text, "factory.json").protectedPaths).toEqual([
+      "Makefile",
+      "ci/**",
+    ]);
   });
 
   it("takes labels, the check command and model access from the file", () => {
@@ -49,6 +71,7 @@ describe("parseConfig", () => {
       labels: { review: "bot:review", blocked: "bot:blocked" },
       checkCommand: "make test",
       model: { name: "sonnet", access: "api-key" },
+      protectedPaths: ["Makefile"],
     });
 
     expect(parseConfig(text, "factory.json")).toEqual({
@@ -60,6 +83,7 @@ describe("parseConfig", () => {
       },
       checkCommand: "make test",
       model: { name: "sonnet", access: "api-key" },
+      protectedPaths: ["Makefile"],
     });
   });
 

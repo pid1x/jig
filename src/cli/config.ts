@@ -3,6 +3,7 @@
 
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { DEFAULT_PROTECTED_PATHS } from "../core/gates.js";
 
 const label = (fallback: string) => z.string().min(1).default(fallback);
 
@@ -22,6 +23,10 @@ const configSchema = z.strictObject({
       access: z.enum(["oauth-token", "api-key"]).default("oauth-token"),
     })
     .prefault({}),
+  protectedPaths: z
+    .array(z.string().min(1))
+    .readonly()
+    .default(DEFAULT_PROTECTED_PATHS),
 });
 
 export type Config = {
@@ -34,6 +39,8 @@ export type Config = {
   /** The consumer's checks, run before a run pushes commits. */
   checkCommand: string | undefined;
   model: { name: string; access: "oauth-token" | "api-key" };
+  /** Globs of the paths no run may change. */
+  protectedPaths: readonly string[];
 };
 
 /** The config file's name, looked up in the directory the CLI runs in. */

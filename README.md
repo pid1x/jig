@@ -44,6 +44,7 @@ uses every default. This repository's own config is
 | `checkCommand`      | none                | Shell command run in the checkout before a run pushes commits. Without it, such runs block. |
 | `model.name`        | `opus`              | The model the agent uses.                                                                   |
 | `model.access`      | `oauth-token`       | `oauth-token` reads `CLAUDE_CODE_OAUTH_TOKEN`, `api-key` reads `ANTHROPIC_API_KEY`.         |
+| `protectedPaths`    | see below           | Globs of paths no run may change; a run whose commits touch one ends blocked.               |
 
 Secrets never go in the config: the model token and the GitHub App token stay
 in the workflow's environment. An unknown option or a bad value fails the run
@@ -52,6 +53,20 @@ trigger label too, so rename a label in both places.
 
 Read the config from a checkout of the default branch, not from the PR under
 review, so a PR cannot change the checks that judge it.
+
+### Protected paths
+
+The check command runs in the checkout the agent edited, so the files it
+reads are gates: a run whose commits change one ends blocked with nothing
+pushed. `protectedPaths` lists them as globs from the repository root (`*`
+within one path segment, `**` across segments). The default,
+`DEFAULT_PROTECTED_PATHS` in [src/core/gates.ts](./src/core/gates.ts),
+covers the pre-commit hook (`.husky/**`, `.githooks/**`), `scripts/**`,
+`package.json` and `package-lock.json` (which define `npm run check`),
+`software-factory.json` itself, and the lint, format, test and TypeScript
+configs. A list in the config replaces the default, so keep your hook, your
+check scripts, the manifest that names the check command and
+`software-factory.json` in it.
 
 ## Developing
 

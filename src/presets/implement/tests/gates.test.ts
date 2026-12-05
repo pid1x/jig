@@ -24,7 +24,10 @@ const COMMITS = [
   { sha: "c2", message: "Relax the checks" },
 ];
 
-const implementTouching = async (paths: Record<string, string[]>) => {
+const implementTouching = async (
+  paths: Record<string, string[]>,
+  protectedPaths?: string[]
+) => {
   const github = createFakeGitHub({
     tickets: [
       {
@@ -67,6 +70,7 @@ const implementTouching = async (paths: Record<string, string[]>) => {
       runUrl: undefined,
       runId: "1001-1",
       commitAuthor: { name: "factory[bot]", email: "bot@example.com" },
+      protectedPaths,
     },
   });
   return { github, outcome };
@@ -96,12 +100,27 @@ describe("implement and the gates", () => {
     "tsconfig.json",
     ".prettierrc",
     "eslint.config.mjs",
+    "package.json",
+    "package-lock.json",
+    "software-factory.json",
   ])("counts %s as a gate", async (path) => {
     const { github, outcome } = await implementTouching({ c2: [path] });
 
     expect(outcome).toMatchObject({ status: "blocked", step: "gates" });
     expect(github.openedPullRequests()).toEqual([]);
     expect(github.commentsOn(21)[0]).toContain(`\`${path}\``);
+  });
+
+  it("judges by the consumer's protected paths when the run is given them", async () => {
+    const { github, outcome } = await implementTouching(
+      { c1: ["Makefile"], c2: [".husky/pre-commit"] },
+      ["Makefile"]
+    );
+
+    expect(outcome).toMatchObject({ status: "blocked", step: "gates" });
+    const comment = github.commentsOn(21)[0];
+    expect(comment).toContain("`Makefile`");
+    expect(comment).not.toContain("`.husky/pre-commit`");
   });
 
   it("opens the PR when no commit touches a gate", async () => {

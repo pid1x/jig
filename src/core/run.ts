@@ -7,7 +7,7 @@
 import { applyActions } from "./actions.js";
 import { blockedComment, errorMessage, type RunStep } from "./blocked.js";
 import { checkBeforePush, planPush } from "./commits.js";
-import { refuseGateChanges } from "./gates.js";
+import { DEFAULT_PROTECTED_PATHS, refuseGateChanges } from "./gates.js";
 import { prepareTask, type PreparedTask } from "./context.js";
 import { OUTPUT_TAG, parseOutput } from "./output.js";
 import type {
@@ -36,6 +36,8 @@ export type RunSettings = {
   runId: string;
   /** Author of commits the run pushes. Needed once an agent commits. */
   commitAuthor?: GitIdentity;
+  /** Globs of the paths no run may change; DEFAULT_PROTECTED_PATHS if unset. */
+  protectedPaths?: readonly string[];
 };
 
 export type RunPorts = {
@@ -124,6 +126,7 @@ const applyResult = async <Output>(
   await refuseGateChanges(result.commits, {
     gitHost: ports.gitHost,
     workdir: settings.workdir,
+    protectedPaths: settings.protectedPaths ?? DEFAULT_PROTECTED_PATHS,
   });
   progress.step = "checks";
   await checkBeforePush(plan, settings.workdir);

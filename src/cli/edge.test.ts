@@ -22,6 +22,7 @@ describe("readSettings", () => {
         labels: { review: "bot:review" },
         checkCommand: "make test",
         model: { name: "a-model" },
+        protectedPaths: ["Makefile"],
       }),
       "software-factory.json"
     );
@@ -44,6 +45,7 @@ describe("readSettings", () => {
       runId: undefined,
       checkCommand: "make test",
       commitAuthor: undefined,
+      protectedPaths: ["Makefile"],
     });
   });
 

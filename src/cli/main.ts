@@ -66,6 +66,7 @@ const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
   // Outside CI the clock keeps the branches of local runs apart.
   runId: settings.runId ?? `local-${Date.now()}`,
   commitAuthor: settings.commitAuthor,
+  protectedPaths: settings.protectedPaths,
 });
 
 const runCommand = async (logger: Logger) => {

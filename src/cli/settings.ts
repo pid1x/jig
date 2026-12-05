@@ -72,6 +72,8 @@ export type Settings = {
   checkCommand: string | undefined;
   /** The factory's git identity, author of commits the run pushes. */
   commitAuthor: GitIdentity | undefined;
+  /** Globs of the paths no run may change. */
+  protectedPaths: readonly string[];
 };
 
 export const readSettings = (
@@ -113,5 +115,6 @@ export const readSettings = (
       s.FACTORY_GIT_AUTHOR_NAME && s.FACTORY_GIT_AUTHOR_EMAIL
         ? { name: s.FACTORY_GIT_AUTHOR_NAME, email: s.FACTORY_GIT_AUTHOR_EMAIL }
         : undefined,
+    protectedPaths: config.protectedPaths,
   };
 };
