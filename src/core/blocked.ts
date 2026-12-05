@@ -3,7 +3,8 @@
 // run never retries itself; a maintainer re-adds the trigger label.
 
 /** The run step a failure happened in. */
-export type RunStep = "preflight" | "agent" | "validation" | "checks" | "apply";
+export type RunStep =
+  "preflight" | "agent" | "validation" | "gates" | "checks" | "apply";
 
 const WHAT_TO_DO: Record<RunStep, string> = {
   preflight:
@@ -12,6 +13,8 @@ const WHAT_TO_DO: Record<RunStep, string> = {
     "The agent stopped with an error. Check the run log; if the cause was passing (a rate limit, a network error), a fresh run is enough.",
   validation:
     "The agent's answer did not match what the task expects, so nothing was applied. Check the agent's reply in the run log; a fresh run often succeeds.",
+  gates:
+    "The agent changed the pre-commit hook or the checks, which a run may not do, so nothing was pushed or posted. Such a change needs a human; take it out of the ticket.",
   checks:
     "The repository's checks failed on the agent's commits, so nothing was pushed or posted. Read the check output above; if the PR itself is red, fix it first.",
   apply:

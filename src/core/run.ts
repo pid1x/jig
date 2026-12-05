@@ -1,12 +1,13 @@
 // The run lifecycle, the core run entry:
 // remove trigger label → add in-progress label → preflight → agent →
-// validate output → checks (if the agent committed) → apply actions →
+// validate output → gates and checks (if the agent committed) → apply actions →
 // remove in-progress label.
 // A failure at any step ends the run blocked instead (see blocked.ts).
 
 import { applyActions } from "./actions.js";
 import { blockedComment, errorMessage, type RunStep } from "./blocked.js";
 import { checkBeforePush, planPush } from "./commits.js";
+import { refuseGateChanges } from "./gates.js";
 import { prepareTask, type PreparedTask } from "./context.js";
 import { OUTPUT_TAG, parseOutput } from "./output.js";
 import type {
@@ -105,8 +106,8 @@ type Finished<Output> = {
   settings: RunSettings;
 };
 
-// Validates the agent's output, checks its commits, then applies the
-// actions. Records the step it is in, so a failure names it.
+// Validates the agent's output, refuses commits that touch the gates, checks
+// the commits, then applies the actions. Records the step it is in, so a failure names it.
 const applyResult = async <Output>(
   task: AnyTask<Output>,
   { event, prepared, result, ports, settings }: Finished<Output>,
@@ -118,6 +119,11 @@ const applyResult = async <Output>(
     commits: result.commits,
     checks: ports.checks,
     commitAuthor: settings.commitAuthor,
+  });
+  progress.step = "gates";
+  await refuseGateChanges(result.commits, {
+    gitHost: ports.gitHost,
+    workdir: settings.workdir,
   });
   progress.step = "checks";
   await checkBeforePush(plan, settings.workdir);

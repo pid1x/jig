@@ -94,6 +94,18 @@ export type GitHost = {
    * returns its number.
    */
   openDraftPullRequest(request: DraftPullRequest): Promise<number>;
+  /**
+   * Every path the local commits add, change or delete; a rename counts as
+   * both its paths.
+   */
+  changedPaths(request: ChangedPathsRequest): Promise<string[]>;
+};
+
+export type ChangedPathsRequest = {
+  /** Checkout that holds the commits. */
+  workdir: string;
+  /** Commit SHAs, oldest first. */
+  commits: string[];
 };
 
 export type DraftPullRequest = { head: string; title: string; body: string };
