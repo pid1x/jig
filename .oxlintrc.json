@@ -41,7 +41,7 @@
   },
   "overrides": [
     {
-      "files": ["*.config.ts"],
+      "files": ["*.config.ts", "*.config.mjs"],
       "rules": { "import/no-default-export": "off" }
     },
     { "files": ["scripts/**"], "rules": { "no-console": "off" } },

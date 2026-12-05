@@ -53,13 +53,13 @@ Start from the user's problem, not the factory: untriaged tickets, PRs waiting f
 
 ### Start slow
 
-Every trigger is an accelerator. Accelerators without brakes make a slop cannon. There are three brakes:
+Each trigger lets agents open PRs faster than a human reads them; ungated, the factory is a slop cannon. Every PR passes three gates:
 
-- **Automated checks**: deterministic gates (types, lint, tests) that every run must pass.
+- **Automated checks**: deterministic: types, lint, tests, on every run.
 - **Automated review**: a separate run that reads the diff cold against the codebase's standards and the ticket, when there is one.
 - **Human review**: a human reads the PR before it merges; what it catches becomes new automated checks and sharper automated review.
 
-Add one automated trigger at a time, throttled at first (one bug report in ten, a clock once a day), with human review on every PR. Open the throttle as the brakes earn trust, and cap every loop of runs at a few tries before a human.
+Add one automated trigger at a time, throttled at first (one bug report in ten, a clock once a day), with human review on every PR. Open the throttle as the gates earn trust, and cap every loop of runs at a few tries before a human.
 
 ### Fill every slot
 
