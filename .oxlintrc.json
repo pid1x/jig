@@ -20,6 +20,23 @@
     "max-lines": [
       "error",
       { "max": 500, "skipBlankLines": true, "skipComments": true }
+    ],
+    "max-lines-per-function": [
+      "error",
+      { "max": 50, "skipBlankLines": true, "skipComments": true }
+    ],
+    "max-params": ["error", 3],
+    "max-depth": ["error", 3],
+    "id-denylist": [
+      "error",
+      "req",
+      "res",
+      "e",
+      "err",
+      "ctx",
+      "btn",
+      "msg",
+      "val"
     ]
   },
   "overrides": [
@@ -27,6 +44,10 @@
       "files": ["*.config.ts"],
       "rules": { "import/no-default-export": "off" }
     },
-    { "files": ["scripts/**"], "rules": { "no-console": "off" } }
+    { "files": ["scripts/**"], "rules": { "no-console": "off" } },
+    {
+      "files": ["**/*.test.ts", "**/*.test.js"],
+      "rules": { "max-lines-per-function": "off" }
+    }
   ]
 }

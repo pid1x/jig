@@ -29,20 +29,25 @@ export type FakeGitHubSeed = {
   tickets?: FakeTicket[];
 };
 
-export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
+// What the fake knows. Labels and comments are copied from the seed so a
+// test can keep its seed around unchanged.
+const createState = (seed: FakeGitHubSeed) => {
   const pullRequests = new Map(
     (seed.pullRequests ?? []).map((pr) => [pr.number, pr])
   );
-  const tickets = new Map((seed.tickets ?? []).map((t) => [t.number, t]));
+  const tickets = new Map(
+    (seed.tickets ?? []).map((ticket) => [ticket.number, ticket])
+  );
   const labels = new Map<number, string[]>();
   const comments = new Map<number, Comment[]>();
   const timelines = new Map<number, TimelineEntry[]>();
   for (const pr of pullRequests.values()) labels.set(pr.number, [...pr.labels]);
-  for (const t of tickets.values()) labels.set(t.number, [...(t.labels ?? [])]);
+  for (const ticket of tickets.values()) {
+    labels.set(ticket.number, [...(ticket.labels ?? [])]);
+  }
   for (const subject of [...pullRequests.values(), ...tickets.values()]) {
     comments.set(subject.number, [...(subject.comments ?? [])]);
   }
-
   const exists = (number: number) => {
     if (!pullRequests.has(number) && !tickets.has(number)) {
       throw new Error(`No ticket or PR #${number}`);
@@ -51,33 +56,40 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
   const record = (number: number, entry: TimelineEntry) => {
     timelines.set(number, [...(timelines.get(number) ?? []), entry]);
   };
+  return { pullRequests, tickets, labels, comments, timelines, exists, record };
+};
 
-  const gitHost: GitHost = {
+type State = ReturnType<typeof createState>;
+
+const createFakeGitHost = ({ pullRequests }: State): GitHost => {
+  const pullRequest = (number: number) => {
+    const pr = pullRequests.get(number);
+    if (!pr) throw new Error(`No PR #${number}`);
+    return pr;
+  };
+  return {
     async getPullRequest(number) {
-      const pr = pullRequests.get(number);
-      if (!pr) throw new Error(`No PR #${number}`);
       const {
         labels: _labels,
         diff: _diff,
         comments: _comments,
         reviewComments: _reviewComments,
         ...rest
-      } = pr;
+      } = pullRequest(number);
       return rest;
     },
     async getPullRequestDiff(number) {
-      const pr = pullRequests.get(number);
-      if (!pr) throw new Error(`No PR #${number}`);
-      return pr.diff;
+      return pullRequest(number).diff;
     },
     async listReviewComments(number) {
-      const pr = pullRequests.get(number);
-      if (!pr) throw new Error(`No PR #${number}`);
-      return [...(pr.reviewComments ?? [])];
+      return [...(pullRequest(number).reviewComments ?? [])];
     },
   };
+};
 
-  const ticketTracker: TicketTracker = {
+const createFakeTicketTracker = (state: State): TicketTracker => {
+  const { tickets, labels, comments, exists, record } = state;
+  return {
     async getTicket(number) {
       const ticket = tickets.get(number);
       if (!ticket) throw new Error(`No ticket #${number}`);
@@ -97,7 +109,7 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
       if (!current.includes(label)) return;
       labels.set(
         number,
-        current.filter((l) => l !== label)
+        current.filter((other) => other !== label)
       );
       record(number, { kind: "label-removed", label });
     },
@@ -110,15 +122,21 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
       return [...(comments.get(number) ?? [])];
     },
   };
+};
 
+export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
+  const state = createState(seed);
+  const timelineOf = (number: number) => [
+    ...(state.timelines.get(number) ?? []),
+  ];
   return {
-    gitHost,
-    ticketTracker,
-    labelsOf: (number: number) => [...(labels.get(number) ?? [])],
+    gitHost: createFakeGitHost(state),
+    ticketTracker: createFakeTicketTracker(state),
+    labelsOf: (number: number) => [...(state.labels.get(number) ?? [])],
     commentsOn: (number: number) =>
-      (timelines.get(number) ?? []).flatMap((e) =>
-        e.kind === "comment" ? [e.body] : []
+      timelineOf(number).flatMap((entry) =>
+        entry.kind === "comment" ? [entry.body] : []
       ),
-    timelineOf: (number: number) => [...(timelines.get(number) ?? [])],
+    timelineOf,
   };
 };

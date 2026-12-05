@@ -84,8 +84,7 @@ export const runTask = async <Output>(
     return block(
       task,
       { number, step, reason: errorMessage(error) },
-      ports,
-      settings
+      { ports, settings }
     );
   }
   logger.log({ level: "info", event: "run.finished", task: task.name, number });
@@ -97,9 +96,9 @@ export const runTask = async <Output>(
 const block = async <Output>(
   task: TaskDefinition<Output>,
   failure: { number: number; step: RunStep; reason: string },
-  { ticketTracker, logger }: RunPorts,
-  settings: RunSettings
+  { ports, settings }: Pick<RunInput, "ports" | "settings">
 ): Promise<RunOutcome> => {
+  const { ticketTracker, logger } = ports;
   const { number, step, reason } = failure;
   logger.log({
     level: "error",

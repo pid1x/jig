@@ -145,7 +145,9 @@ describe("a failed run", () => {
 
     await run();
 
-    expect(github.timelineOf(7).filter((e) => e.kind !== "comment")).toEqual([
+    expect(
+      github.timelineOf(7).filter((entry) => entry.kind !== "comment")
+    ).toEqual([
       { kind: "label-removed", label: "greet" },
       { kind: "label-added", label: "agent:in-progress" },
       { kind: "label-removed", label: "agent:in-progress" },
