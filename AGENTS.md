@@ -34,3 +34,18 @@ human, never by a run. A factory that edits its own brakes can remove them.
 
 Issues and PRDs live as GitHub issues on `pid1x/software-factory`, managed
 with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### PRs and diagrams
+
+- **PR body**: skill `pr`. Where the change has a flow, access rights or a
+  state change, the Summary carries a picture from skill `diagram`, not
+  Mermaid. A run has no browser and no tldraw account, so it uses the `pr`
+  skill's text views (call tree, file tree, diff) instead.
+- **Diagrams**: skill `diagram`. Boards live in the tldraw workspace
+  "Software Factory". A PR's picture is drawn on the one board
+  `PR diagrams`, emptied first, instead of a new board; a ticket's diagram
+  gets its own board `#<n> <topic>`.
+- **Where pictures go**: on the orphan branch `pr-pictures`, in a folder
+  named after the PR's branch, never on `main` or in `docs/`. The PR or ticket
+  links each picture by commit, so a later push cannot change it:
+  `https://github.com/pid1x/software-factory/blob/<commit>/<folder>/<file>?raw=true`.
