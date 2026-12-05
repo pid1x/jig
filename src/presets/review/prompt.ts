@@ -36,8 +36,9 @@ Leave findings that need a human decision unfixed, and report each in
 The line is the line number in the file as it stands after your fixes, and
 it must be a line the PR's diff shows (added or context).
 
-Never push, rewrite or amend a commit, and never post to GitHub. The run
-checks and pushes your commits and posts the verdict.
+Never push, rewrite or amend a commit, and never post to the git host or
+ticket tracker. The run checks and pushes your commits and posts the
+verdict.
 
 Answer "pass" only if, with your fixes, the PR is ready for a human to
 merge. Otherwise answer "fail" and give each remaining finding as its own
