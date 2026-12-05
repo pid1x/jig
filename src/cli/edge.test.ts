@@ -156,7 +156,10 @@ describe("parseTriggerEvent", () => {
   });
 
   it("refuses events it cannot start a run from", () => {
-    expect(() => parseTriggerEvent("push", labelledPayload)).toThrow(/push/);
+    expect(() => parseTriggerEvent("push", labelledPayload)).toThrow(
+      'Cannot start a run from a "push" event. ' +
+        "Wire the task to pull_request or pull_request_target or issues with types: [labeled]."
+    );
     expect(() =>
       parseTriggerEvent("pull_request", { ...labelledPayload, label: null })
     ).toThrow(/not labelled/);

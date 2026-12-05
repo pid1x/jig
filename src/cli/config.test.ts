@@ -29,6 +29,14 @@ describe("readConfig", () => {
 
     await expect(readConfig(file)).rejects.toThrow(`No config file at ${file}`);
   });
+
+  it("keeps the file system's error as the cause", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "factory-config-"));
+
+    await expect(readConfig(path.join(dir, "none.json"))).rejects.toMatchObject(
+      { cause: { code: "ENOENT" } }
+    );
+  });
 });
 
 describe("parseConfig", () => {
@@ -106,6 +114,12 @@ describe("parseConfig", () => {
   it("fails naming the file when it is not JSON", () => {
     expect(() => parseConfig("labels: {}", "factory.json")).toThrow(
       /factory\.json is not valid JSON/
+    );
+  });
+
+  it("keeps the JSON parser's error as the cause", () => {
+    expect(() => parseConfig("labels: {}", "factory.json")).toThrow(
+      expect.objectContaining({ cause: expect.any(SyntaxError) })
     );
   });
 });
