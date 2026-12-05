@@ -32,7 +32,10 @@ them before you start the next one. Write any commit message; the run
 replaces it with the finding you report. Report every commit you made in
 \`fixes\`, with its full SHA and the finding it fixes, written as an
 imperative sentence (e.g. "Return early when the list is empty").
-Leave findings that need a human decision unfixed.
+Leave findings that need a human decision unfixed, and report each in
+\`decisions\` with its file and line, so the run can comment on that line.
+The line is the line number in the file as it stands after your fixes, and
+it must be a line the PR's diff shows (added or context).
 
 Never push, rewrite or amend a commit, and never post to GitHub. The run
 checks and pushes your commits and posts the verdict.

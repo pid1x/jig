@@ -4,7 +4,13 @@
 // applies the actions.
 
 import type { z } from "zod";
-import type { Comment, CommitToPush, PullRequest, Ticket } from "./ports.js";
+import type {
+  Comment,
+  CommitToPush,
+  LineComment,
+  PullRequest,
+  Ticket,
+} from "./ports.js";
 
 /** What a run works on. */
 export type SubjectKind = "pull-request" | "ticket";
@@ -65,6 +71,10 @@ export type Action =
    * Co-authored-by trailer naming the human who triggered the run.
    */
   | { kind: "push-commits"; commits: CommitToPush[] }
+  /** Comment on lines of the PR's diff, as one review. */
+  | { kind: "review-comments"; comments: LineComment[] }
+  /** Mark a draft PR ready, so it is the human's turn. */
+  | { kind: "mark-ready" }
   /**
    * Push commits the agent made to a fresh branch for this run (with the
    * same trailer), open a draft PR from it and add the labels to that PR.

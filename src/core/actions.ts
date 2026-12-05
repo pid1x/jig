@@ -1,5 +1,6 @@
-// Applies a task's actions to the subject of a run. Actions are data: the
-// agent never writes to the git host or ticket tracker itself.
+// Applies a task's actions to the subject of a run, in order, stopping at
+// the first that fails. Actions are data: the agent never writes to the git
+// host or ticket tracker itself.
 
 import type {
   CommitToPush,
@@ -24,21 +25,31 @@ export type ApplyTarget = {
 };
 
 export const applyActions = async (actions: Action[], target: ApplyTarget) => {
-  for (const action of actions) {
-    if (action.kind === "comment") {
-      const number = target.event.subject.number;
-      await target.ticketTracker.addComment(number, action.body);
-    } else if (action.kind === "push-commits") {
-      await pushToPullRequest(action.commits, target);
-    } else {
-      await openDraftPullRequest(action, target);
-    }
+  for (const action of actions) await applyAction(action, target);
+};
+
+const applyAction = async (action: Action, target: ApplyTarget) => {
+  const { event, gitHost, ticketTracker } = target;
+  const number = event.subject.number;
+  switch (action.kind) {
+    case "comment":
+      return ticketTracker.addComment(number, action.body);
+    case "push-commits":
+      return pushToPullRequest(action.commits, target);
+    case "review-comments":
+      if (action.comments.length === 0) return;
+      return gitHost.addReviewComments(number, action.comments);
+    case "mark-ready":
+      return gitHost.markReady(number);
+    case "open-draft-pull-request":
+      return openDraftPullRequest(action, target);
   }
 };
 
 type Push = { branch: string; expectedHead: string | undefined };
 
-// Pushes with the triggering human as co-author of every commit.
+// Pushes, crediting the human who triggered the run as co-author of every
+// commit.
 const push = async (
   commits: CommitToPush[],
   { branch, expectedHead }: Push,
@@ -59,6 +70,7 @@ const push = async (
   });
 };
 
+// Pushes onto the PR head the run started from.
 const pushToPullRequest = async (
   commits: CommitToPush[],
   target: ApplyTarget

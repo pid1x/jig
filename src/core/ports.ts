@@ -52,6 +52,9 @@ export type GitIdentity = { name: string; email: string };
 /** A local commit to push, with the message it must carry. */
 export type CommitToPush = { sha: string; message: string };
 
+/** A comment on one line of a PR's diff, on the new side of the file. */
+export type LineComment = { path: string; line: number; body: string };
+
 export type CommitPush = {
   /** Checkout that holds the commits. */
   workdir: string;
@@ -77,6 +80,13 @@ export type GitHost = {
    * past `expectedHead`, leaving it unchanged.
    */
   pushCommits(push: CommitPush): Promise<void>;
+  /**
+   * Posts one review on the PR's latest commit holding these comments. Each
+   * line must be part of the PR's diff. Posting no comments sends nothing.
+   */
+  addReviewComments(number: number, comments: LineComment[]): Promise<void>;
+  /** Marks a draft PR ready for review; a ready PR stays as it is. */
+  markReady(number: number): Promise<void>;
   /** The address that credits a user in a Co-authored-by trailer. */
   noreplyAddress(user: { login: string; id: number }): string;
   /**

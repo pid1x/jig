@@ -98,9 +98,17 @@ const requireOnePushOfEveryCommit = (actions: Action[], commits: string[]) => {
   }
 };
 
+type PushingAction = Extract<
+  Action,
+  { kind: "push-commits" | "open-draft-pull-request" }
+>;
+
+const isPush = (action: Action): action is PushingAction =>
+  action.kind === "push-commits" || action.kind === "open-draft-pull-request";
+
 // The commits an action pushes, if it pushes any.
 const pushedBy = (action: Action): CommitToPush[][] =>
-  action.kind === "comment" ? [] : [action.commits];
+  isPush(action) ? [action.commits] : [];
 
 const requireCommitsForPullRequests = (actions: Action[]) => {
   if (actions.some((a) => a.kind === "open-draft-pull-request")) {
@@ -111,7 +119,7 @@ const requireCommitsForPullRequests = (actions: Action[]) => {
 };
 
 const inAgentOrder = (action: Action, commits: string[]): Action => {
-  if (action.kind === "comment") return action;
+  if (!isPush(action)) return action;
   const bySha = new Map(action.commits.map((c) => [c.sha, c]));
   return {
     ...action,

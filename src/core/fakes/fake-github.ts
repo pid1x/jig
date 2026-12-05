@@ -4,10 +4,10 @@
 
 import type {
   Comment,
-  CommitPush,
   DraftPullRequest,
   GitHost,
   GitIdentity,
+  LineComment,
   PullRequest,
   Ticket,
   TicketTracker,
@@ -19,6 +19,7 @@ export type FakePullRequest = PullRequest & {
   /** Top-level comments already on the PR. */
   comments?: Comment[];
   reviewComments?: Comment[];
+  /** Defaults to false. */
   draft?: boolean;
 };
 export type FakeTicket = Ticket & { labels?: string[]; comments?: Comment[] };
@@ -26,7 +27,9 @@ export type FakeTicket = Ticket & { labels?: string[]; comments?: Comment[] };
 export type TimelineEntry =
   | { kind: "label-added"; label: string }
   | { kind: "label-removed"; label: string }
-  | { kind: "comment"; body: string };
+  | { kind: "comment"; body: string }
+  | ({ kind: "review-comment" } & LineComment)
+  | { kind: "marked-ready" };
 
 export type FakeCommit = {
   sha: string;
@@ -57,6 +60,9 @@ const createState = (seed: FakeGitHubSeed) => {
   const labels = new Map<number, string[]>();
   const comments = new Map<number, Comment[]>();
   const timelines = new Map<number, TimelineEntry[]>();
+  const drafts = new Set(
+    [...pullRequests.values()].flatMap((pr) => (pr.draft ? [pr.number] : []))
+  );
   for (const pr of pullRequests.values()) labels.set(pr.number, [...pr.labels]);
   for (const ticket of tickets.values()) {
     labels.set(ticket.number, [...(ticket.labels ?? [])]);
@@ -89,6 +95,7 @@ const createState = (seed: FakeGitHubSeed) => {
     comments,
     timelines,
     branches,
+    drafts,
     /** Numbers of the PRs opened through the port, in order. */
     opened: [] as number[],
     exists,
@@ -100,25 +107,24 @@ type State = ReturnType<typeof createState>;
 
 // A push never forces: an existing branch must still be at the expected
 // tip, and a new branch (no expected tip) must not exist yet.
-const pushCommits = (
-  { branches }: State,
-  { branch, expectedHead, commits, author }: CommitPush
-) => {
-  const current = branches.get(branch);
-  if (expectedHead === undefined && current) {
-    throw new Error(`Push to new branch ${branch} rejected: it exists`);
-  }
-  const tip = current?.at(-1)?.sha;
-  if (expectedHead !== undefined && tip !== expectedHead) {
-    throw new Error(
-      `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
-    );
-  }
-  branches.set(branch, [
-    ...(current ?? []),
-    ...commits.map(({ sha, message }) => ({ sha, message, author })),
-  ]);
-};
+const pushTo =
+  ({ branches }: State): GitHost["pushCommits"] =>
+  async ({ branch, expectedHead, commits, author }) => {
+    const current = branches.get(branch);
+    if (expectedHead === undefined && current) {
+      throw new Error(`Push to new branch ${branch} rejected: it exists`);
+    }
+    const tip = current?.at(-1)?.sha;
+    if (expectedHead !== undefined && tip !== expectedHead) {
+      throw new Error(
+        `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
+      );
+    }
+    branches.set(branch, [
+      ...(current ?? []),
+      ...commits.map(({ sha, message }) => ({ sha, message, author })),
+    ]);
+  };
 
 // The closing keywords, e.g. "Closes #21" or "fixes #3".
 const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
@@ -148,12 +154,13 @@ const openDraft = (state: State, draft: DraftPullRequest): number => {
   });
   labels.set(number, []);
   comments.set(number, []);
+  state.drafts.add(number);
   state.opened.push(number);
   return number;
 };
 
 const createFakeGitHost = (state: State): GitHost => {
-  const { pullRequests } = state;
+  const { pullRequests, drafts, record } = state;
   const pullRequest = (number: number) => {
     const pr = pullRequests.get(number);
     if (!pr) throw new Error(`No PR #${number}`);
@@ -177,14 +184,22 @@ const createFakeGitHost = (state: State): GitHost => {
     async listReviewComments(number) {
       return [...(pullRequest(number).reviewComments ?? [])];
     },
-    async pushCommits(push) {
-      pushCommits(state, push);
+    pushCommits: pushTo(state),
+    async addReviewComments(number, comments) {
+      if (comments.length === 0) return;
+      pullRequest(number);
+      for (const comment of comments) {
+        record(number, { kind: "review-comment", ...comment });
+      }
+    },
+    async markReady(number) {
+      pullRequest(number);
+      if (!drafts.delete(number)) return;
+      record(number, { kind: "marked-ready" });
     },
     noreplyAddress: ({ login, id }) =>
       `${id}+${login}@users.noreply.github.com`,
-    async openDraftPullRequest(draft) {
-      return openDraft(state, draft);
-    },
+    openDraftPullRequest: async (draft) => openDraft(state, draft),
   };
 };
 
@@ -239,6 +254,7 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
         entry.kind === "comment" ? [entry.body] : []
       ),
     timelineOf,
+    isDraft: (number: number) => state.drafts.has(number),
     commitsOn: (branch: string) => [...(state.branches.get(branch) ?? [])],
     branches: () => [...state.branches.keys()],
     /** PRs opened during the test, with their current labels. */
@@ -246,7 +262,8 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
       state.opened.flatMap((number) => {
         const pr = state.pullRequests.get(number);
         const labels = [...(state.labels.get(number) ?? [])];
-        return pr ? [{ ...pr, labels }] : [];
+        const draft = state.drafts.has(number);
+        return pr ? [{ ...pr, labels, draft }] : [];
       }),
   };
 };

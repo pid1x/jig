@@ -127,6 +127,60 @@ export const gitHostCases: ContractCase[] = [
     outcome: { resolves: undefined },
   },
   {
+    operation: "addReviewComments",
+    name: "posts the comments as one review on the latest commit",
+    seed: { pullRequests: [pullRequest] },
+    recording: "add-review-comments",
+    act: ({ gitHost }) =>
+      gitHost.addReviewComments(12, [
+        { path: "src/crate.ts", line: 2, body: "Should empty crates count?" },
+      ]),
+    outcome: { resolves: undefined },
+  },
+  {
+    operation: "addReviewComments",
+    name: "posting no comments needs no request",
+    seed: { pullRequests: [pullRequest] },
+    recording: "add-review-comments-none",
+    act: ({ gitHost }) => gitHost.addReviewComments(12, []),
+    outcome: { resolves: undefined },
+  },
+  {
+    operation: "addReviewComments",
+    name: "a missing PR fails",
+    seed: {},
+    recording: "add-review-comments-missing",
+    act: ({ gitHost }) =>
+      gitHost.addReviewComments(404, [
+        { path: "src/crate.ts", line: 2, body: "Should empty crates count?" },
+      ]),
+    outcome: { rejects: true },
+  },
+  {
+    operation: "markReady",
+    name: "marks a draft PR ready for review",
+    seed: { pullRequests: [{ ...pullRequest, draft: true }] },
+    recording: "mark-ready",
+    act: ({ gitHost }) => gitHost.markReady(12),
+    outcome: { resolves: undefined },
+  },
+  {
+    operation: "markReady",
+    name: "a PR that is already ready stays as it is",
+    seed: { pullRequests: [pullRequest] },
+    recording: "mark-ready-already-ready",
+    act: ({ gitHost }) => gitHost.markReady(12),
+    outcome: { resolves: undefined },
+  },
+  {
+    operation: "markReady",
+    name: "a missing PR fails",
+    seed: {},
+    recording: "mark-ready-missing",
+    act: ({ gitHost }) => gitHost.markReady(404),
+    outcome: { rejects: true },
+  },
+  {
     operation: "noreplyAddress",
     name: "credits a user by their GitHub noreply address",
     seed: {},
