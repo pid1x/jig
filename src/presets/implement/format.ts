@@ -12,21 +12,26 @@ export const TICKET_SECTIONS = [
 
 const HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
 
-// Section heading (lower-cased) → whether any text follows it before the
-// next heading.
-const sectionsOf = (body: string): Map<string, boolean> => {
-  const sections = new Map<string, boolean>();
+// Section heading (lower-cased) -> the text under it, up to the next heading.
+const sectionsOf = (body: string): Map<string, string> => {
+  const sections = new Map<string, string>();
   let current: string | undefined;
   for (const line of body.split(/\r?\n/)) {
     const heading = HEADING.exec(line);
     if (heading) {
       current = (heading[1] ?? "").toLowerCase();
-      sections.set(current, sections.get(current) ?? false);
-    } else if (current !== undefined && line.trim() !== "") {
-      sections.set(current, true);
+      sections.set(current, sections.get(current) ?? "");
+    } else if (current !== undefined) {
+      sections.set(current, `${sections.get(current) ?? ""}${line}\n`);
     }
   }
   return sections;
+};
+
+/** Ticket numbers ("#16") under the ticket's "Blocked by" heading. */
+export const blockersOf = ({ body }: Ticket): number[] => {
+  const text = sectionsOf(body).get("blocked by") ?? "";
+  return [...text.matchAll(/#(\d+)\b/g)].map((match) => Number(match[1]));
 };
 
 const quoted = (names: readonly string[]) =>
@@ -35,7 +40,7 @@ const quoted = (names: readonly string[]) =>
 export const requireTicketFormat = ({ number, body }: Ticket): void => {
   const sections = sectionsOf(body);
   const missing = TICKET_SECTIONS.filter(
-    (name) => sections.get(name.toLowerCase()) !== true
+    (name) => (sections.get(name.toLowerCase()) ?? "").trim() === ""
   );
   if (missing.length === 0) return;
   throw new PreflightError(

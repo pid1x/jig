@@ -6,6 +6,10 @@ import type { FakeGitHubSeed } from "../../../../../core/fakes/fake-github.js";
 import type { GitHost, TicketTracker } from "../../../../../core/ports.js";
 import { draftPullRequestCases } from "./draft-pull-request.js";
 import { gitHostCases } from "./git-host.js";
+import {
+  openWorkGitHostCases,
+  openWorkTicketTrackerCases,
+} from "./open-work.js";
 import { ticketTrackerCases } from "./ticket-tracker.js";
 
 export type Ports = { gitHost: GitHost; ticketTracker: TicketTracker };
@@ -23,6 +27,6 @@ export type ContractCase = {
 };
 
 export const contractCases: Record<keyof Ports, ContractCase[]> = {
-  gitHost: [...gitHostCases, ...draftPullRequestCases],
-  ticketTracker: ticketTrackerCases,
+  gitHost: [...gitHostCases, ...draftPullRequestCases, ...openWorkGitHostCases],
+  ticketTracker: [...ticketTrackerCases, ...openWorkTicketTrackerCases],
 };

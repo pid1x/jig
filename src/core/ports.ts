@@ -71,6 +71,8 @@ export type CommitPush = {
 
 export type GitHost = {
   getPullRequest(number: number): Promise<PullRequest>;
+  /** Numbers of the open PRs that close this ticket. Merged or closed PRs do not count. */
+  listOpenPullRequestsClosing(ticket: number): Promise<number[]>;
   /** Unified diff of the PR against its base. */
   getPullRequestDiff(number: number): Promise<string>;
   /** Review comments on lines of the PR's diff, oldest first. */
@@ -112,6 +114,8 @@ export type DraftPullRequest = { head: string; title: string; body: string };
 
 export type TicketTracker = {
   getTicket(number: number): Promise<Ticket>;
+  /** Whether the ticket is still open. */
+  isOpen(number: number): Promise<boolean>;
   addLabel(number: number, label: string): Promise<void>;
   /** Removing a label that is not there succeeds. */
   removeLabel(number: number, label: string): Promise<void>;

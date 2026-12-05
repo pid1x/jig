@@ -5,7 +5,8 @@
 
 import { z } from "zod";
 import { defineTask, type TaskDefinition } from "../../core/task.js";
-import { requireTicketFormat } from "./format.js";
+import { blockersOf } from "./format.js";
+import { implementPreflight } from "./preflight.js";
 import { implementPrompt } from "./prompt.js";
 
 export const pullRequestSchema = z.object({
@@ -53,7 +54,8 @@ export const implementTask = (
   return defineTask({
     name: "implement",
     trigger: { kind: "label-added", subject: "ticket", label: triggerLabel },
-    preflight: ({ ticket }) => requireTicketFormat(ticket),
+    preflight: implementPreflight,
+    blockedBy: blockersOf,
     prompt: (context) => implementPrompt(context, standards),
     output: pullRequestSchema,
     actions: ({ commits, title, summary }, { ticket }) => [

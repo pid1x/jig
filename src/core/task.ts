@@ -53,7 +53,13 @@ export type PullRequestContext = CommonContext & {
 };
 
 /** What a task on a ticket sees. */
-export type TicketContext = CommonContext & { ticket: Ticket };
+export type TicketContext = CommonContext & {
+  ticket: Ticket;
+  /** Open PRs that already close the ticket. */
+  openPullRequests: number[];
+  /** Tickets the task's `blockedBy` names that are still open. */
+  openBlockers: number[];
+};
 
 /** What a task on a PR sees; the name tasks on PRs were written against. */
 export type RunContext = PullRequestContext;
@@ -98,6 +104,11 @@ export type TaskDefinition<
    * whose message says what is wrong and how to fix it; the run blocks.
    */
   preflight?: (context: ContextOf<Subject>) => void;
+  /**
+   * Tickets that must be closed before a task on this ticket starts. Core
+   * loads which are still open into the context's `openBlockers`.
+   */
+  blockedBy?: (ticket: Ticket) => number[];
   prompt: (context: ContextOf<Subject>) => string;
   output: z.ZodType<Output>;
   actions: (output: Output, context: ContextOf<Subject>) => Action[];

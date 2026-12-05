@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { GitHost, PullRequest } from "../../core/ports.js";
 import { changedPaths } from "./changed-paths.js";
 import { openDraftPullRequest } from "./draft.js";
+import { listOpenPullRequestsClosing } from "./open-work.js";
 import { pushCommits, type PushTarget } from "./push.js";
 import { addReviewComments, markReady } from "./review.js";
 import {
@@ -57,6 +58,8 @@ export const createGitHost = (
     );
     return toPullRequest(pr, closing);
   },
+  listOpenPullRequestsClosing: (ticket) =>
+    listOpenPullRequestsClosing({ octokit, repo }, ticket),
   async getPullRequestDiff(number) {
     const { data } = await octokit.rest.pulls.get({
       ...repo,

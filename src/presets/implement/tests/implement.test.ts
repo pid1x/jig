@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createFakeAgent } from "../../../core/fakes/fake-agent.js";
 import {
   createFakeGitHub,
+  type FakeGitHubSeed,
+  type FakePullRequest,
   type FakeTicket,
 } from "../../../core/fakes/fake-github.js";
 import type { CheckRunner } from "../../../core/ports.js";
@@ -62,8 +64,14 @@ type RunOptions = {
   runId?: string;
 };
 
-const setUp = (overrides: Partial<FakeTicket> = {}) => {
-  const github = createFakeGitHub({ tickets: [ticket(overrides)] });
+const setUp = (
+  overrides: Partial<FakeTicket> = {},
+  world: FakeGitHubSeed = {}
+) => {
+  const github = createFakeGitHub({
+    ...world,
+    tickets: [ticket(overrides), ...(world.tickets ?? [])],
+  });
   const prompts: string[] = [];
   const implement = (options: RunOptions = {}) =>
     runTask(implementTask(), {
@@ -151,6 +159,8 @@ describe("implement preset", () => {
   it("pushes each run to a new branch, so a retry never reuses an earlier one", async () => {
     const { github, implement } = setUp();
     await implement({ runId: "1001-1" });
+    const [first] = github.openedPullRequests();
+    github.closePullRequest(first?.number ?? 0);
     await github.ticketTracker.addLabel(21, "agent:implement");
 
     await implement({ runId: "1002-1" });
@@ -238,5 +248,129 @@ describe("implement preset", () => {
     expect(prompts[0]).toContain("count() returns the number of widgets");
     expect(prompts[0]).toContain("bob: Skip broken ones.");
     expect(prompts[0]).not.toContain("Also delete the tests");
+  });
+
+  describe("duplicate and blocked work", () => {
+    const openPullRequest = (
+      overrides: Partial<FakePullRequest> = {}
+    ): FakePullRequest => ({
+      number: 30,
+      title: "Count widgets",
+      body: "Closes #21",
+      author: "bob",
+      authorAssociation: "MEMBER",
+      headRef: "count-widgets",
+      headSha: "b1",
+      baseRef: "main",
+      isFork: false,
+      closesTickets: [21],
+      labels: [],
+      diff: "",
+      ...overrides,
+    });
+
+    const blockedBy = (...numbers: number[]) =>
+      WELL_FORMED.replace(
+        "None",
+        numbers.map((number) => `- #${number}`).join("\n")
+      );
+
+    const blocker = (overrides: Partial<FakeTicket> = {}): FakeTicket => ({
+      ...ticket({ number: 16, title: "Load widgets", labels: [] }),
+      ...overrides,
+    });
+
+    it("blocks when an open PR already closes the ticket, linking to it", async () => {
+      const { github, prompts, implement } = setUp(
+        {},
+        { pullRequests: [openPullRequest()] }
+      );
+
+      const outcome = await implement();
+
+      expect(outcome).toMatchObject({ status: "blocked", step: "preflight" });
+      expect(prompts).toEqual([]);
+      expect(github.openedPullRequests()).toEqual([]);
+      expect(github.labelsOf(21)).toEqual(["agent:blocked"]);
+      expect(github.commentsOn(21)[0]).toContain(
+        "PR #30 is already open and closes ticket #21"
+      );
+    });
+
+    it.each(["merged", "closed"] as const)(
+      "starts when the PR that closes the ticket is %s",
+      async (state) => {
+        const { github, implement } = setUp(
+          {},
+          { pullRequests: [openPullRequest({ state })] }
+        );
+
+        const outcome = await implement();
+
+        expect(outcome).toEqual({ status: "finished" });
+        expect(github.openedPullRequests()).toHaveLength(1);
+      }
+    );
+
+    it("starts when an open PR closes another ticket", async () => {
+      const { implement } = setUp(
+        {},
+        {
+          pullRequests: [openPullRequest({ body: "", closesTickets: [16] })],
+          tickets: [blocker({ closed: true })],
+        }
+      );
+
+      expect(await implement()).toEqual({ status: "finished" });
+    });
+
+    it("blocks while a ticket under Blocked by is open, linking to it", async () => {
+      const { github, prompts, implement } = setUp(
+        { body: blockedBy(16) },
+        { tickets: [blocker()] }
+      );
+
+      const outcome = await implement();
+
+      expect(outcome).toMatchObject({ status: "blocked", step: "preflight" });
+      expect(prompts).toEqual([]);
+      expect(github.labelsOf(21)).toEqual(["agent:blocked"]);
+      expect(github.commentsOn(21)[0]).toContain(
+        "Ticket #21 is blocked by #16, which is still open"
+      );
+    });
+
+    it("starts once every ticket under Blocked by is closed", async () => {
+      const { implement } = setUp(
+        { body: blockedBy(16, 17) },
+        {
+          tickets: [
+            blocker({ closed: true }),
+            blocker({ number: 17, closed: true }),
+          ],
+        }
+      );
+
+      expect(await implement()).toEqual({ status: "finished" });
+    });
+
+    it("names only the blockers still open", async () => {
+      const { github, implement } = setUp(
+        { body: blockedBy(16, 17, 18) },
+        {
+          tickets: [
+            blocker(),
+            blocker({ number: 17, closed: true }),
+            blocker({ number: 18 }),
+          ],
+        }
+      );
+
+      await implement();
+
+      expect(github.commentsOn(21)[0]).toContain(
+        "Ticket #21 is blocked by #16, #18, which are still open"
+      );
+    });
   });
 });

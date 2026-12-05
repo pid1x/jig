@@ -77,6 +77,10 @@ export const issueSchema = z.object({
   author_association: associationSchema,
 });
 
+export const issueStateSchema = z.object({
+  state: z.enum(["open", "closed"]),
+});
+
 // GitHub answers 404 both for a label the issue does not have and for an
 // issue that does not exist; only the first counts as already removed.
 const labelNotThereSchema = z.object({

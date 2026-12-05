@@ -8,6 +8,7 @@ import {
   type GitHubClient,
   isLabelNotThere,
   issueSchema,
+  issueStateSchema,
   toComment,
 } from "./schemas.js";
 
@@ -19,17 +20,23 @@ const toTicket = (issue: z.infer<typeof issueSchema>): Ticket => ({
   authorAssociation: issue.author_association,
 });
 
+const readIssue = async ({ octokit, repo }: GitHubClient, number: number) => {
+  const { data } = await octokit.rest.issues.get({
+    ...repo,
+    issue_number: number,
+  });
+  return data;
+};
+
 export const createTicketTracker = ({
   octokit,
   repo,
 }: GitHubClient): TicketTracker => ({
-  async getTicket(number) {
-    const { data } = await octokit.rest.issues.get({
-      ...repo,
-      issue_number: number,
-    });
-    return toTicket(issueSchema.parse(data));
-  },
+  getTicket: async (number) =>
+    toTicket(issueSchema.parse(await readIssue({ octokit, repo }, number))),
+  isOpen: async (number) =>
+    issueStateSchema.parse(await readIssue({ octokit, repo }, number)).state ===
+    "open",
   async addLabel(number, label) {
     await octokit.rest.issues.addLabels({
       ...repo,
