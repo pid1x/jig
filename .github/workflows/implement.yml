@@ -3,6 +3,8 @@
 # App. The PR gets `agent:review`, which starts review.yml.
 #
 # Human prerequisites: the same App, secrets and variables as review.yml.
+# Labels, the check command and the model come from software-factory.json.
+# If you rename the implement label there, rename it in the job's `if` too.
 name: implement
 
 on:
@@ -81,10 +83,9 @@ jobs:
           FACTORY_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           FACTORY_GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
           FACTORY_GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
-          # Must pass on the agent's commits before the run pushes them.
-          FACTORY_CHECK_COMMAND: npm run check
-          FACTORY_MODEL: ${{ vars.FACTORY_MODEL || 'opus' }}
-          FACTORY_MODEL_ACCESS: ${{ vars.FACTORY_MODEL_ACCESS || 'oauth-token' }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: npx tsx src/cli/main.ts run implement --workdir ../work
+        # Labels, the check command and the model come from this config.
+        run: >-
+          npx tsx src/cli/main.ts run implement --workdir ../work
+          --config software-factory.json

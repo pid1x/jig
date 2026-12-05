@@ -14,6 +14,45 @@ merge, and cap every loop of runs.
 
 The words used here are defined in [GLOSSARY.md](./GLOSSARY.md).
 
+## Config
+
+A consumer configures the factory in `software-factory.json`. The CLI reads
+it from the directory it runs in, or from the path given with
+`--config <file>`. The file must exist; every option is optional, so `{}`
+uses every default. This repository's own config is
+[software-factory.json](./software-factory.json).
+
+```json
+{
+  "labels": {
+    "implement": "agent:implement",
+    "review": "agent:review",
+    "inProgress": "agent:in-progress",
+    "blocked": "agent:blocked"
+  },
+  "checkCommand": "npm run check",
+  "model": { "name": "opus", "access": "oauth-token" }
+}
+```
+
+| Option              | Default             | Meaning                                                                                     |
+| ------------------- | ------------------- | ------------------------------------------------------------------------------------------- |
+| `labels.implement`  | `agent:implement`   | Trigger label for implement on a ticket.                                                    |
+| `labels.review`     | `agent:review`      | Trigger label for review on a PR; implement adds it to the PR it opens.                     |
+| `labels.inProgress` | `agent:in-progress` | Set while a run works.                                                                      |
+| `labels.blocked`    | `agent:blocked`     | Set when a run fails.                                                                       |
+| `checkCommand`      | none                | Shell command run in the checkout before a run pushes commits. Without it, such runs block. |
+| `model.name`        | `opus`              | The model the agent uses.                                                                   |
+| `model.access`      | `oauth-token`       | `oauth-token` reads `CLAUDE_CODE_OAUTH_TOKEN`, `api-key` reads `ANTHROPIC_API_KEY`.         |
+
+Secrets never go in the config: the model token and the GitHub App token stay
+in the workflow's environment. An unknown option or a bad value fails the run
+with a message naming the field. The workflow's job-level `if` names the
+trigger label too, so rename a label in both places.
+
+Read the config from a checkout of the default branch, not from the PR under
+review, so a PR cannot change the checks that judge it.
+
 ## Developing
 
 ```bash

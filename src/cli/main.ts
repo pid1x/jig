@@ -1,6 +1,6 @@
 // The composition root: wires the GitHub and Sandcastle adapters into a
 // preset and starts one run.
-// Usage: tsx src/cli/main.ts run <task> --workdir <checkout>
+// Usage: tsx src/cli/main.ts run <task> --workdir <checkout> [--config <file>]
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -12,6 +12,7 @@ import type { Logger } from "../core/ports.js";
 import { runTask, type RunInput, type RunSettings } from "../core/run.js";
 import { implementTask } from "../presets/implement/index.js";
 import { reviewTask } from "../presets/review/index.js";
+import { DEFAULT_CONFIG_PATH, readConfig } from "./config.js";
 import { parseTriggerEvent } from "./event.js";
 import { createJsonLineLogger } from "./logger.js";
 import { readSettings, SECRET_ENV_NAMES, type Settings } from "./settings.js";
@@ -35,15 +36,22 @@ const isTaskName = (name: string): name is keyof typeof TASKS => name in TASKS;
 const parseCommand = () => {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { workdir: { type: "string", default: "." } },
+    options: {
+      workdir: { type: "string", default: "." },
+      config: { type: "string", default: DEFAULT_CONFIG_PATH },
+    },
   });
   const [command, taskName = ""] = positionals;
   if (command !== "run" || !isTaskName(taskName)) {
     throw new Error(
-      `Usage: run <task> --workdir <checkout>. Tasks: ${Object.keys(TASKS).join(", ")}`
+      `Usage: run <task> --workdir <checkout> [--config <file>]. Tasks: ${Object.keys(TASKS).join(", ")}`
     );
   }
-  return { taskName, workdir: path.resolve(values.workdir) };
+  return {
+    taskName,
+    workdir: path.resolve(values.workdir),
+    configPath: path.resolve(values.config),
+  };
 };
 
 const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
@@ -61,8 +69,8 @@ const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
 });
 
 const runCommand = async (logger: Logger) => {
-  const { taskName, workdir } = parseCommand();
-  const settings = readSettings(process.env);
+  const { taskName, workdir, configPath } = parseCommand();
+  const settings = readSettings(process.env, await readConfig(configPath));
   // The agent inherits this process's env; it must hold no tokens. The
   // model token reaches the agent explicitly through the agent port.
   for (const name of SECRET_ENV_NAMES) delete process.env[name];

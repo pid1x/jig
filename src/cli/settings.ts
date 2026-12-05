@@ -1,10 +1,12 @@
-// Settings come from the environment the consumer's workflow sets. Parsed
-// once, here, with every missing value named in one error.
+// Settings join the consumer's config file with the secrets and CI values
+// the workflow sets in the environment. Parsed once, here, with every
+// missing value named in one error.
 
 import { z } from "zod";
 import type { GitIdentity, ModelCredentials } from "../core/ports.js";
+import type { Config } from "./config.js";
 
-/** Which env var holds model access, per FACTORY_MODEL_ACCESS. */
+/** Which env var holds model access, per the config's `model.access`. */
 const MODEL_TOKEN_ENV = {
   "oauth-token": "CLAUDE_CODE_OAUTH_TOKEN",
   "api-key": "ANTHROPIC_API_KEY",
@@ -29,18 +31,9 @@ const baseSchema = z.object({
   ),
   GITHUB_EVENT_NAME: required("GITHUB_EVENT_NAME"),
   GITHUB_EVENT_PATH: required("GITHUB_EVENT_PATH"),
-  FACTORY_MODEL: required("FACTORY_MODEL"),
-  FACTORY_MODEL_ACCESS: z
-    .enum(["oauth-token", "api-key"])
-    .default("oauth-token"),
-  FACTORY_LABEL_IN_PROGRESS: z.string().min(1).default("agent:in-progress"),
-  FACTORY_LABEL_REVIEW: z.string().min(1).default("agent:review"),
-  FACTORY_LABEL_IMPLEMENT: z.string().min(1).default("agent:implement"),
-  FACTORY_LABEL_BLOCKED: z.string().min(1).default("agent:blocked"),
   GITHUB_SERVER_URL: z.string().optional(),
   GITHUB_RUN_ID: z.string().optional(),
   GITHUB_RUN_ATTEMPT: z.string().optional(),
-  FACTORY_CHECK_COMMAND: z.string().min(1).optional(),
   FACTORY_GIT_AUTHOR_NAME: z.string().min(1).optional(),
   FACTORY_GIT_AUTHOR_EMAIL: z.string().min(1).optional(),
 });
@@ -82,11 +75,10 @@ export type Settings = {
 };
 
 export const readSettings = (
-  env: Record<string, string | undefined>
+  env: Record<string, string | undefined>,
+  config: Config
 ): Settings => {
-  const access =
-    env.FACTORY_MODEL_ACCESS === "api-key" ? "api-key" : "oauth-token";
-  const tokenName = MODEL_TOKEN_ENV[access];
+  const tokenName = MODEL_TOKEN_ENV[config.model.access];
   const parsed = settingsSchema.safeParse(env);
   const token = required(tokenName).safeParse(env[tokenName]);
   if (!parsed.success || !token.success) {
@@ -106,14 +98,9 @@ export const readSettings = (
     repo,
     eventName: s.GITHUB_EVENT_NAME,
     eventPath: s.GITHUB_EVENT_PATH,
-    model: s.FACTORY_MODEL,
+    model: config.model.name,
     credentials: { name: tokenName, value: token.data },
-    labels: {
-      inProgress: s.FACTORY_LABEL_IN_PROGRESS,
-      review: s.FACTORY_LABEL_REVIEW,
-      implement: s.FACTORY_LABEL_IMPLEMENT,
-      blocked: s.FACTORY_LABEL_BLOCKED,
-    },
+    labels: config.labels,
     runUrl:
       s.GITHUB_SERVER_URL && s.GITHUB_RUN_ID
         ? `${s.GITHUB_SERVER_URL}/${s.GITHUB_REPOSITORY}/actions/runs/${s.GITHUB_RUN_ID}`
@@ -121,7 +108,7 @@ export const readSettings = (
     runId: s.GITHUB_RUN_ID
       ? `${s.GITHUB_RUN_ID}-${s.GITHUB_RUN_ATTEMPT ?? "1"}`
       : undefined,
-    checkCommand: s.FACTORY_CHECK_COMMAND,
+    checkCommand: config.checkCommand,
     commitAuthor:
       s.FACTORY_GIT_AUTHOR_NAME && s.FACTORY_GIT_AUTHOR_EMAIL
         ? { name: s.FACTORY_GIT_AUTHOR_NAME, email: s.FACTORY_GIT_AUTHOR_EMAIL }
