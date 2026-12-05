@@ -12,6 +12,28 @@ A path, command, label or ticket tracker that differs between consumers is a
 config value, not a literal. If you are about to write a consumer's name in
 the package, add a config field instead.
 
+## Imports point inward
+
+The package has four modules under `src/`: `core`, `adapters/*`, `presets/*`
+and `cli`. Imports point inward only:
+
+```
+cli → presets → core ← adapters
+```
+
+| Module     | May import from                      |
+| ---------- | ------------------------------------ |
+| `core`     | `core`                               |
+| `adapters` | `adapters`, `core`                   |
+| `presets`  | `presets`, `core`                    |
+| `cli`      | `cli`, `presets`, `adapters`, `core` |
+
+`core` owns the ports; an adapter implements one, and `cli` wires adapters
+into presets. A preset that needs the git host asks `core` for the port, not
+`adapters/github` for the implementation. `npm run lint:imports` (part of
+`npm run check`) fails on any relative import against this direction and
+names the offending import.
+
 ## Parse untrusted input with a schema, at the edge
 
 Config files, environment variables, agent output and API responses get a zod
