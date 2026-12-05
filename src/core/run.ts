@@ -2,20 +2,19 @@
 // remove trigger label → add in-progress label → preflight → agent →
 // validate output → apply actions → remove in-progress label.
 
+import { applyActions } from "./actions.js";
+import { gateCommits } from "./commits.js";
 import { OUTPUT_TAG, outputInstructions, parseOutput } from "./output.js";
 import type {
   Agent,
+  CheckRunner,
   GitHost,
+  GitIdentity,
   Logger,
   ModelCredentials,
   TicketTracker,
 } from "./ports.js";
-import type {
-  Action,
-  RunContext,
-  TaskDefinition,
-  TriggerEvent,
-} from "./task.js";
+import type { RunContext, TaskDefinition, TriggerEvent } from "./task.js";
 
 export type RunSettings = {
   /** Checkout of the subject the agent works in. */
@@ -23,12 +22,16 @@ export type RunSettings = {
   model: string;
   credentials: ModelCredentials;
   labels: { inProgress: string };
+  /** Author of commits the run pushes. Needed once an agent commits. */
+  commitAuthor?: GitIdentity;
 };
 
 export type RunPorts = {
   gitHost: GitHost;
   ticketTracker: TicketTracker;
   agent: Agent;
+  /** The consumer's checks. Needed once an agent commits. */
+  checks?: CheckRunner;
   logger: Logger;
 };
 
@@ -62,7 +65,22 @@ export const runTask = async <Output>(
       credentials: settings.credentials,
     });
     const output = parseOutput(task.output, result.rawOutput);
-    await applyActions(task.actions(output, context), number, ticketTracker);
+    const { actions, commitAuthor } = await gateCommits(
+      task.actions(output, context),
+      {
+        commits: result.commits,
+        checks: ports.checks,
+        commitAuthor: settings.commitAuthor,
+        workdir: settings.workdir,
+      }
+    );
+    await applyActions(actions, {
+      context,
+      gitHost: ports.gitHost,
+      ticketTracker,
+      workdir: settings.workdir,
+      commitAuthor,
+    });
   } finally {
     await ticketTracker.removeLabel(number, settings.labels.inProgress);
   }
@@ -111,14 +129,4 @@ const loadContext = async <Output>(
     sender: event.sender,
     outputInstructions: outputInstructions(task.output),
   };
-};
-
-const applyActions = async (
-  actions: Action[],
-  number: number,
-  ticketTracker: TicketTracker
-) => {
-  for (const action of actions) {
-    await ticketTracker.addComment(number, action.body);
-  }
 };

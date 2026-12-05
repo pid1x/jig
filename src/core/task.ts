@@ -4,7 +4,7 @@
 // applies the actions.
 
 import type { z } from "zod";
-import type { PullRequest, Ticket } from "./ports.js";
+import type { CommitToPush, PullRequest, Ticket } from "./ports.js";
 
 export type LabelAddedTrigger = {
   kind: "label-added";
@@ -36,7 +36,13 @@ export type RunContext = {
 };
 
 /** A change core applies to the subject after the output validates. */
-export type Action = { kind: "comment"; body: string };
+export type Action =
+  | { kind: "comment"; body: string }
+  /**
+   * Push commits the agent made to the PR branch, one per entry. Core adds a
+   * Co-authored-by trailer naming the human who triggered the run.
+   */
+  | { kind: "push-commits"; commits: CommitToPush[] };
 
 export type TaskDefinition<Output> = {
   name: string;

@@ -2,7 +2,13 @@
 // assert on what a human would see: labels, comments and the order they
 // changed in.
 
-import type { GitHost, PullRequest, Ticket, TicketTracker } from "../ports.js";
+import type {
+  GitHost,
+  GitIdentity,
+  PullRequest,
+  Ticket,
+  TicketTracker,
+} from "../ports.js";
 
 export type FakePullRequest = PullRequest & { labels: string[]; diff: string };
 export type FakeTicket = Ticket & { labels?: string[] };
@@ -12,9 +18,21 @@ export type TimelineEntry =
   | { kind: "label-removed"; label: string }
   | { kind: "comment"; body: string };
 
+export type FakeCommit = {
+  sha: string;
+  message: string;
+  /** Undefined for seeded commits. */
+  author: GitIdentity | undefined;
+};
+
 export type FakeGitHubSeed = {
   pullRequests?: FakePullRequest[];
   tickets?: FakeTicket[];
+  /**
+   * Branch name to commit SHAs, oldest first. A PR's head branch defaults to
+   * its head SHA alone.
+   */
+  branches?: Record<string, string[]>;
 };
 
 export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
@@ -26,6 +44,15 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
   const timelines = new Map<number, TimelineEntry[]>();
   for (const pr of pullRequests.values()) labels.set(pr.number, [...pr.labels]);
   for (const t of tickets.values()) labels.set(t.number, [...(t.labels ?? [])]);
+  const seeded = (shas: string[]): FakeCommit[] =>
+    shas.map((sha) => ({ sha, message: "(seed)", author: undefined }));
+  const branches = new Map<string, FakeCommit[]>();
+  for (const pr of pullRequests.values()) {
+    branches.set(pr.headRef, seeded([pr.headSha]));
+  }
+  for (const [name, shas] of Object.entries(seed.branches ?? {})) {
+    branches.set(name, seeded(shas));
+  }
 
   const exists = (number: number) => {
     if (!pullRequests.has(number) && !tickets.has(number)) {
@@ -48,6 +75,22 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
       if (!pr) throw new Error(`No PR #${number}`);
       return pr.diff;
     },
+    async pushCommits({ branch, expectedHead, commits, author }) {
+      const current = branches.get(branch);
+      if (!current) throw new Error(`No branch ${branch}`);
+      const tip = current.at(-1)?.sha;
+      if (tip !== expectedHead) {
+        throw new Error(
+          `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
+        );
+      }
+      branches.set(branch, [
+        ...current,
+        ...commits.map(({ sha, message }) => ({ sha, message, author })),
+      ]);
+    },
+    noreplyAddress: ({ login, id }) =>
+      `${id}+${login}@users.noreply.github.com`,
   };
 
   const ticketTracker: TicketTracker = {
@@ -88,5 +131,6 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
         e.kind === "comment" ? [e.body] : []
       ),
     timelineOf: (number: number) => [...(timelines.get(number) ?? [])],
+    commitsOn: (branch: string) => [...(branches.get(branch) ?? [])],
   };
 };
