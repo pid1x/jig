@@ -5,8 +5,9 @@ order:
 
 1. `npm run format:check`: Prettier
 2. `npm run lint`: oxlint (`.oxlintrc.json`)
-3. `npm run typecheck`: `tsc` with no emit
-4. `npm run test`: Vitest
+3. `npm run lint:modules`: every module in `src/` has tests
+4. `npm run typecheck`: `tsc` with no emit
+5. `npm run test`: Vitest
 
 The pre-commit hook refuses any file over 5000 tokens, including one you only
 touched, so editing a large file means splitting it in the same change.
@@ -34,3 +35,18 @@ or a check: a factory that can loosen its own gates will.
 
 Issues and PRDs live as GitHub issues on `pid1x/software-factory`, managed
 with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Diagrams
+
+One tool per kind of document, whoever writes it:
+
+- **PRs: Mermaid.** Skill `pr`. Where the change has a flow, access rights or
+  a state change, the Summary carries a Mermaid diagram. It is text, so a run
+  writes and edits it without a browser, and GitHub draws it. Everything else
+  uses the `pr` skill's text views (call tree, file tree, diff).
+- **Docs, specs and tickets that last: tldraw.** Skill `diagram`, in the
+  tldraw workspace "Software Factory", one board per picture named after what
+  it shows (`#<n> <topic>` for a ticket). A picture for a doc is committed
+  next to it under `docs/images/`; a ticket gets it uploaded in GitHub's
+  editor. Only a session with a browser and the tldraw account draws these,
+  never a run.

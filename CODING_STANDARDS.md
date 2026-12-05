@@ -32,3 +32,24 @@ the time as an argument.
 
 Tests call what a task or module exports, not its internals, so a refactor
 leaves them alone.
+
+## Every module has tests
+
+A module is a folder in `src/` with an `index.ts`. Its tests live in its
+`tests/` folder and import only that `index.ts`. `npm run lint:modules` fails
+on a module without them: an untested module is one nobody can refactor
+safely.
+
+## Keep functions small and flat
+
+oxlint caps a function at 50 lines, 3 parameters and 3 levels of nesting. An
+agent never tires of a long function, so the limit has to come from a rule.
+
+- Too long: pull each step into a named function. The names become the
+  outline a reader skims.
+- Too many parameters: pass one object with named fields.
+- Too deep: return early instead of nesting, and move the loop body into its
+  own function.
+
+Name things in words. `e`, `err`, `ctx`, `res`, `req`, `msg`, `val` and `btn`
+are banned: write `error`, `context`, `response`.
