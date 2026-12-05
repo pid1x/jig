@@ -4,7 +4,7 @@
 // applies the actions.
 
 import type { z } from "zod";
-import type { CommitToPush, PullRequest, Ticket } from "./ports.js";
+import type { Comment, CommitToPush, PullRequest, Ticket } from "./ports.js";
 
 export type LabelAddedTrigger = {
   kind: "label-added";
@@ -30,6 +30,11 @@ export type RunContext = {
   diff: string;
   /** Tickets the PR closes. */
   tickets: Ticket[];
+  /**
+   * Top-level and review comments on the PR by owners, members and
+   * collaborators. Comments by anyone else never reach the task.
+   */
+  comments: Comment[];
   sender: LabelAddedEvent["sender"];
   /** How to format the structured output; put it in the prompt verbatim. */
   outputInstructions: string;

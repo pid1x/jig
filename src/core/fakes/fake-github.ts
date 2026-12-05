@@ -3,6 +3,7 @@
 // changed in.
 
 import type {
+  Comment,
   GitHost,
   GitIdentity,
   PullRequest,
@@ -10,8 +11,14 @@ import type {
   TicketTracker,
 } from "../ports.js";
 
-export type FakePullRequest = PullRequest & { labels: string[]; diff: string };
-export type FakeTicket = Ticket & { labels?: string[] };
+export type FakePullRequest = PullRequest & {
+  labels: string[];
+  diff: string;
+  /** Top-level comments already on the PR. */
+  comments?: Comment[];
+  reviewComments?: Comment[];
+};
+export type FakeTicket = Ticket & { labels?: string[]; comments?: Comment[] };
 
 export type TimelineEntry =
   | { kind: "label-added"; label: string }
@@ -41,9 +48,13 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
   );
   const tickets = new Map((seed.tickets ?? []).map((t) => [t.number, t]));
   const labels = new Map<number, string[]>();
+  const comments = new Map<number, Comment[]>();
   const timelines = new Map<number, TimelineEntry[]>();
   for (const pr of pullRequests.values()) labels.set(pr.number, [...pr.labels]);
   for (const t of tickets.values()) labels.set(t.number, [...(t.labels ?? [])]);
+  for (const subject of [...pullRequests.values(), ...tickets.values()]) {
+    comments.set(subject.number, [...(subject.comments ?? [])]);
+  }
   const seeded = (shas: string[]): FakeCommit[] =>
     shas.map((sha) => ({ sha, message: "(seed)", author: undefined }));
   const branches = new Map<string, FakeCommit[]>();
@@ -67,13 +78,24 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
     async getPullRequest(number) {
       const pr = pullRequests.get(number);
       if (!pr) throw new Error(`No PR #${number}`);
-      const { labels: _labels, diff: _diff, ...rest } = pr;
+      const {
+        labels: _labels,
+        diff: _diff,
+        comments: _comments,
+        reviewComments: _reviewComments,
+        ...rest
+      } = pr;
       return rest;
     },
     async getPullRequestDiff(number) {
       const pr = pullRequests.get(number);
       if (!pr) throw new Error(`No PR #${number}`);
       return pr.diff;
+    },
+    async listReviewComments(number) {
+      const pr = pullRequests.get(number);
+      if (!pr) throw new Error(`No PR #${number}`);
+      return [...(pr.reviewComments ?? [])];
     },
     async pushCommits({ branch, expectedHead, commits, author }) {
       const current = branches.get(branch);
@@ -97,7 +119,8 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
     async getTicket(number) {
       const ticket = tickets.get(number);
       if (!ticket) throw new Error(`No ticket #${number}`);
-      return { number: ticket.number, title: ticket.title, body: ticket.body };
+      const { labels: _labels, comments: _comments, ...rest } = ticket;
+      return rest;
     },
     async addLabel(number, label) {
       exists(number);
@@ -119,6 +142,10 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
     async addComment(number, body) {
       exists(number);
       record(number, { kind: "comment", body });
+    },
+    async listComments(number) {
+      exists(number);
+      return [...(comments.get(number) ?? [])];
     },
   };
 

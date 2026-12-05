@@ -1,0 +1,17 @@
+{
+  "source": "Hand-written from GitHub's documented response for GET /repos/{owner}/{repo}/pulls/{pull_number} with the diff media type, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/acme/widgets/pulls/12",
+        "accept": "application/vnd.github.v3.diff"
+      },
+      "response": {
+        "status": 200,
+        "body": "diff --git a/src/crate.ts b/src/crate.ts\nindex 3b18e51..a1f0c2d 100644\n--- a/src/crate.ts\n+++ b/src/crate.ts\n@@ -1,3 +1,4 @@\n export type Crate = { widgets: string[] };\n+export const countWidgets = (crate: Crate) => crate.widgets.length;\n",
+        "contentType": "application/vnd.github.v3.diff; charset=utf-8"
+      }
+    }
+  ]
+}

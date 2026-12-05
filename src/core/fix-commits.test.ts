@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createFakeAgent } from "./fakes/fake-agent.js";
 import { createFakeGitHub } from "./fakes/fake-github.js";
 import type { CheckRunner } from "./ports.js";
-import { runTask, type RunInput } from "./run.js";
+import { runTask, type RunInput, type RunOutcome } from "./run.js";
 import { defineTask } from "./task.js";
 
 // A made-up task whose agent fixes findings as commits and reports one
@@ -53,6 +53,7 @@ const setUp = ({
         title: "Add a widget",
         body: "",
         author: "bob",
+        authorAssociation: "MEMBER",
         headRef: "widget",
         headSha: "abc123",
         baseRef: "main",
@@ -85,14 +86,39 @@ const setUp = ({
       workdir: "/tmp/checkout",
       model: "a-model",
       credentials: { name: "MODEL_TOKEN", value: "secret" },
-      labels: { inProgress: "agent:in-progress" },
+      labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
+      runUrl: undefined,
       commitAuthor: BOT,
     },
   };
   return { github, input };
 };
 
+type FakeGitHub = ReturnType<typeof setUp>["github"];
+
 const trailer = "Co-authored-by: alice <1+alice@users.noreply.github.com>";
+
+// What a human sees after a run: its outcome, the branch, the first line of
+// each comment and the labels.
+const seen = (github: FakeGitHub, outcome: RunOutcome) => ({
+  outcome,
+  branch: github.commitsOn("widget").map((c) => c.sha),
+  comments: github.commentsOn(7).map((c) => c.split("\n")[0]),
+  labels: github.labelsOf(7),
+});
+
+// A blocked run leaves the branch as it was, posts only the blocked comment
+// (no "Fixed" comment) and ends with agent:blocked.
+const blockedWithoutPush = (
+  step: string,
+  reason: RegExp,
+  branch = ["abc123"]
+) => ({
+  outcome: { status: "blocked", step, reason: expect.stringMatching(reason) },
+  branch,
+  comments: [`**The tidy run failed at ${step}.**`],
+  labels: ["agent:blocked"],
+});
 
 describe("runTask with fix commits", () => {
   it("pushes one commit per fix on top of the PR head, authored by the bot with the human as co-author", async () => {
@@ -103,8 +129,9 @@ describe("runTask with fix commits", () => {
       ],
     });
 
-    await runTask(tidyTask, input);
+    const outcome = await runTask(tidyTask, input);
 
+    expect(outcome).toEqual({ status: "finished" });
     expect(github.commitsOn("widget")).toEqual([
       { sha: "abc123", message: "(seed)", author: undefined },
       {
@@ -121,7 +148,7 @@ describe("runTask with fix commits", () => {
     expect(github.commentsOn(7)).toEqual(["Fixed 2"]);
   });
 
-  it("pushes nothing and posts nothing when the checks fail on the fix commits", async () => {
+  it("blocks without pushing when the checks fail on the fix commits", async () => {
     const ranIn: string[] = [];
     const { github, input } = setUp({
       fixes: [{ commit: "f1", summary: "Rename widget to gadget" }],
@@ -133,14 +160,28 @@ describe("runTask with fix commits", () => {
       },
     });
 
-    await expect(runTask(tidyTask, input)).rejects.toThrow(
-      /checks failed[\s\S]*1 test failed: gadget\.test\.ts/
-    );
+    const outcome = await runTask(tidyTask, input);
 
     expect(ranIn).toEqual(["/tmp/checkout"]);
+    expect(seen(github, outcome)).toEqual(
+      blockedWithoutPush(
+        "checks",
+        /checks failed[\s\S]*1 test failed: gadget\.test\.ts/
+      )
+    );
+  });
+
+  it("runs no checks when the agent made no commits", async () => {
+    const { github, input } = setUp({
+      fixes: [],
+      checks: { run: async () => ({ passed: false, output: "red" }) },
+    });
+
+    const outcome = await runTask(tidyTask, input);
+
+    expect(outcome).toEqual({ status: "finished" });
     expect(github.commitsOn("widget").map((c) => c.sha)).toEqual(["abc123"]);
-    expect(github.commentsOn(7)).toEqual([]);
-    expect(github.labelsOf(7)).toEqual([]);
+    expect(github.commentsOn(7)).toEqual(["Fixed 0"]);
   });
 
   it("pushes the fixes in the order the agent committed them", async () => {
@@ -164,18 +205,17 @@ describe("runTask with fix commits", () => {
   it.each([
     ["a commit the output does not name", ["f1", "f2"]],
     ["a fix naming a commit the agent did not make", []],
-  ])("pushes nothing and posts nothing for %s", async (_, commits) => {
+  ])("blocks without pushing for %s", async (_, commits) => {
     const { github, input } = setUp({
       fixes: [{ commit: "f1", summary: "Rename widget to gadget" }],
       commits,
     });
 
-    await expect(runTask(tidyTask, input)).rejects.toThrow(
-      /named exactly once/
-    );
+    const outcome = await runTask(tidyTask, input);
 
-    expect(github.commitsOn("widget").map((c) => c.sha)).toEqual(["abc123"]);
-    expect(github.commentsOn(7)).toEqual([]);
+    expect(seen(github, outcome)).toEqual(
+      blockedWithoutPush("validation", /named exactly once/)
+    );
   });
 
   it("never force-pushes over commits that landed on the branch during the run", async () => {
@@ -184,13 +224,11 @@ describe("runTask with fix commits", () => {
       branchTip: ["abc123", "human1"],
     });
 
-    await expect(runTask(tidyTask, input)).rejects.toThrow(/rejected/);
+    const outcome = await runTask(tidyTask, input);
 
-    expect(github.commitsOn("widget").map((c) => c.sha)).toEqual([
-      "abc123",
-      "human1",
-    ]);
-    expect(github.commentsOn(7)).toEqual([]);
+    expect(seen(github, outcome)).toEqual(
+      blockedWithoutPush("apply", /rejected/, ["abc123", "human1"])
+    );
   });
 
   it.each([
@@ -211,18 +249,17 @@ describe("runTask with fix commits", () => {
       /commit author/,
     ],
   ])(
-    "refuses to push when the agent committed but the run has %s",
-    async (_, withoutIt, message) => {
+    "blocks without pushing when the agent committed but the run has %s",
+    async (_, withoutIt, reason) => {
       const { github, input } = setUp({
         fixes: [{ commit: "f1", summary: "Rename widget to gadget" }],
       });
 
-      await expect(runTask(tidyTask, withoutIt(input))).rejects.toThrow(
-        message
-      );
+      const outcome = await runTask(tidyTask, withoutIt(input));
 
-      expect(github.commitsOn("widget").map((c) => c.sha)).toEqual(["abc123"]);
-      expect(github.commentsOn(7)).toEqual([]);
+      expect(seen(github, outcome)).toEqual(
+        blockedWithoutPush("validation", reason)
+      );
     }
   );
 });

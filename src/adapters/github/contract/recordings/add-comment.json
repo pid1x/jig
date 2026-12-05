@@ -1,0 +1,32 @@
+{
+  "source": "Hand-written from GitHub's documented response for POST /repos/{owner}/{repo}/issues/{issue_number}/comments, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/repos/acme/widgets/issues/7/comments",
+        "body": {
+          "body": "**Review verdict: pass**"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "id": 5001,
+          "node_id": "IC_kwDOAAAAAAAAAAE",
+          "url": "https://api.github.com/repos/acme/widgets/issues/comments/5001",
+          "html_url": "https://github.com/acme/widgets/issues/7#issuecomment-5001",
+          "body": "**Review verdict: pass**",
+          "user": {
+            "login": "factory-bot[bot]",
+            "id": 9001,
+            "type": "Bot"
+          },
+          "author_association": "NONE",
+          "created_at": "2026-11-03T11:00:00Z",
+          "updated_at": "2026-11-03T11:00:00Z"
+        }
+      }
+    }
+  ]
+}

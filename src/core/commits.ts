@@ -13,23 +13,32 @@ export class UnaccountedCommitsError extends Error {
   override name = "UnaccountedCommitsError";
 }
 
-export type CommitGate = {
-  /** Commit SHAs the agent made, oldest first. */
-  commits: string[];
-  checks: CheckRunner | undefined;
+export type PushPlan = {
+  /** The actions, with the commits to push in the order the agent made them. */
+  actions: Action[];
+  /** Undefined when there is nothing to push. */
   commitAuthor: GitIdentity | undefined;
-  workdir: string;
+  /** The check runner to run before pushing; undefined when nothing to push. */
+  checks: CheckRunner | undefined;
 };
 
 /**
- * Returns the actions with the commits to push in the order the agent made
- * them, and the author to push them as (undefined when there is nothing to
- * push). Throws, before anything changes, if a gate fails.
+ * Checks that the actions push exactly the commits the agent made, and that
+ * the run can check and author them. Throws, before anything changes, if not.
  */
-export const gateCommits = async (
+export const planPush = (
   actions: Action[],
-  { commits, checks, commitAuthor, workdir }: CommitGate
-): Promise<{ actions: Action[]; commitAuthor: GitIdentity | undefined }> => {
+  {
+    commits,
+    checks,
+    commitAuthor,
+  }: {
+    /** Commit SHAs the agent made, oldest first. */
+    commits: string[];
+    checks: CheckRunner | undefined;
+    commitAuthor: GitIdentity | undefined;
+  }
+): PushPlan => {
   const pushes = actions.flatMap((a) => (a.kind === "push-commits" ? [a] : []));
   const named = pushes.flatMap((p) => p.commits.map((c) => c.sha));
   if (pushes.length > 1) {
@@ -47,7 +56,9 @@ export const gateCommits = async (
         "nothing was pushed."
     );
   }
-  if (commits.length === 0) return { actions, commitAuthor: undefined };
+  if (commits.length === 0) {
+    return { actions, commitAuthor: undefined, checks: undefined };
+  }
   if (!checks) {
     throw new Error(
       "The agent made commits, but the run has no check runner to check " +
@@ -60,17 +71,26 @@ export const gateCommits = async (
         "them as. Configure the factory's git identity."
     );
   }
-  const result = await checks.run(workdir);
-  if (!result.passed) {
-    throw new ChecksFailedError(
-      `The consumer's checks failed on the agent's ${commits.length} ` +
-        `commit(s), so none were pushed:\n${result.output}`
-    );
-  }
   return {
     actions: actions.map((a) => inAgentOrder(a, commits)),
     commitAuthor,
+    checks,
   };
+};
+
+/** Runs the consumer's checks if there is anything to push. */
+export const checkBeforePush = async (
+  { checks }: PushPlan,
+  workdir: string
+) => {
+  if (!checks) return;
+  const result = await checks.run(workdir);
+  if (!result.passed) {
+    throw new ChecksFailedError(
+      "The consumer's checks failed on the agent's commits, so none were " +
+        `pushed:\n${result.output}`
+    );
+  }
 };
 
 const inAgentOrder = (action: Action, commits: string[]): Action => {

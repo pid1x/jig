@@ -35,6 +35,7 @@ const baseSchema = z.object({
     .default("oauth-token"),
   FACTORY_LABEL_IN_PROGRESS: z.string().min(1).default("agent:in-progress"),
   FACTORY_LABEL_REVIEW: z.string().min(1).default("agent:review"),
+  FACTORY_LABEL_BLOCKED: z.string().min(1).default("agent:blocked"),
   GITHUB_SERVER_URL: z.string().optional(),
   GITHUB_RUN_ID: z.string().optional(),
   FACTORY_CHECK_COMMAND: z.string().min(1).optional(),
@@ -62,7 +63,7 @@ export type Settings = {
   eventPath: string;
   model: string;
   credentials: ModelCredentials;
-  labels: { inProgress: string; review: string };
+  labels: { inProgress: string; review: string; blocked: string };
   /** Link to the CI run page, for comments. */
   runUrl: string | undefined;
   /** The consumer's checks, run before the run pushes commits. */
@@ -101,6 +102,7 @@ export const readSettings = (
     labels: {
       inProgress: s.FACTORY_LABEL_IN_PROGRESS,
       review: s.FACTORY_LABEL_REVIEW,
+      blocked: s.FACTORY_LABEL_BLOCKED,
     },
     runUrl:
       s.GITHUB_SERVER_URL && s.GITHUB_RUN_ID

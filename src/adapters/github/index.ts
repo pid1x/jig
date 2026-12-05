@@ -4,7 +4,12 @@
 
 import { Octokit } from "@octokit/rest";
 import { z } from "zod";
-import type { GitHost, TicketTracker } from "../../core/ports.js";
+import type {
+  AuthorAssociation,
+  Comment,
+  GitHost,
+  TicketTracker,
+} from "../../core/ports.js";
 import { pushCommits } from "./push.js";
 
 export type GitHubAdapterOptions = {
@@ -18,11 +23,43 @@ export type GitHubAdapterOptions = {
   remoteUrl?: string;
 };
 
+const ASSOCIATIONS = [
+  "OWNER",
+  "MEMBER",
+  "COLLABORATOR",
+  "CONTRIBUTOR",
+  "FIRST_TIME_CONTRIBUTOR",
+  "FIRST_TIMER",
+  "MANNEQUIN",
+  "NONE",
+] as const satisfies readonly AuthorAssociation[];
+
+// A value GitHub adds later counts as an outsider's, never as trusted.
+const associationSchema = z.enum(ASSOCIATIONS).catch("NONE");
+
+const userSchema = z.object({ login: z.string() }).nullable();
+
+const commentSchema = z.object({
+  body: z.string().nullable(),
+  user: userSchema,
+  author_association: associationSchema,
+});
+
+const toComment = (data: unknown): Comment => {
+  const comment = commentSchema.parse(data);
+  return {
+    author: comment.user?.login ?? "",
+    authorAssociation: comment.author_association,
+    body: comment.body ?? "",
+  };
+};
+
 const pullSchema = z.object({
   number: z.number(),
   title: z.string(),
   body: z.string().nullable(),
-  user: z.object({ login: z.string() }).nullable(),
+  user: userSchema,
+  author_association: associationSchema,
   head: z.object({
     ref: z.string(),
     sha: z.string(),
@@ -48,6 +85,8 @@ const issueSchema = z.object({
   number: z.number(),
   title: z.string(),
   body: z.string().nullable(),
+  user: userSchema,
+  author_association: associationSchema,
 });
 
 const CLOSING_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
@@ -58,11 +97,17 @@ const CLOSING_QUERY = `query($owner: String!, $repo: String!, $number: Int!) {
   }
 }`;
 
-const isNotFound = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  "status" in error &&
-  error.status === 404;
+// GitHub answers 404 both for a label the issue does not have and for an
+// issue that does not exist; only the first counts as already removed.
+const labelNotThereSchema = z.object({
+  status: z.literal(404),
+  response: z.object({
+    data: z.object({ message: z.literal("Label does not exist") }),
+  }),
+});
+
+const isLabelNotThere = (error: unknown) =>
+  labelNotThereSchema.safeParse(error).success;
 
 export const createGitHubAdapter = (
   options: GitHubAdapterOptions
@@ -89,6 +134,7 @@ export const createGitHubAdapter = (
         title: pr.title,
         body: pr.body ?? "",
         author: pr.user?.login ?? "",
+        authorAssociation: pr.author_association,
         headRef: pr.head.ref,
         headSha: pr.head.sha,
         baseRef: pr.base.ref,
@@ -107,6 +153,17 @@ export const createGitHubAdapter = (
         mediaType: { format: "diff" },
       });
       return z.string().parse(data);
+    },
+    async listReviewComments(number) {
+      const data = await octokit.paginate(
+        octokit.rest.pulls.listReviewComments,
+        {
+          ...repo,
+          pull_number: number,
+          per_page: 100,
+        }
+      );
+      return data.map(toComment);
     },
     pushCommits: (push) =>
       pushCommits(
@@ -133,6 +190,8 @@ export const createGitHubAdapter = (
         number: issue.number,
         title: issue.title,
         body: issue.body ?? "",
+        author: issue.user?.login ?? "",
+        authorAssociation: issue.author_association,
       };
     },
     async addLabel(number, label) {
@@ -150,7 +209,7 @@ export const createGitHubAdapter = (
           name: label,
         });
       } catch (error) {
-        if (!isNotFound(error)) throw error;
+        if (!isLabelNotThere(error)) throw error;
       }
     },
     async addComment(number, body) {
@@ -159,6 +218,14 @@ export const createGitHubAdapter = (
         issue_number: number,
         body,
       });
+    },
+    async listComments(number) {
+      const data = await octokit.paginate(octokit.rest.issues.listComments, {
+        ...repo,
+        issue_number: number,
+        per_page: 100,
+      });
+      return data.map(toComment);
     },
   };
 

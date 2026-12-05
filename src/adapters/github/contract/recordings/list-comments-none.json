@@ -1,0 +1,15 @@
+{
+  "source": "Hand-written from GitHub's documented response for GET /repos/{owner}/{repo}/issues/{issue_number}/comments, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/acme/widgets/issues/7/comments"
+      },
+      "response": {
+        "status": 200,
+        "body": []
+      }
+    }
+  ]
+}
