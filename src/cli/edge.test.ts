@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { parseTriggerEvent } from "./event.js";
+import { createJsonLineLogger } from "./logger.js";
+import { readSettings } from "./settings.js";
+
+const env = {
+  FACTORY_GITHUB_TOKEN: "app-token",
+  GITHUB_REPOSITORY: "acme/widgets",
+  GITHUB_EVENT_NAME: "pull_request_target",
+  GITHUB_EVENT_PATH: "/tmp/event.json",
+  FACTORY_MODEL: "a-model",
+  CLAUDE_CODE_OAUTH_TOKEN: "oauth-secret",
+  ANTHROPIC_API_KEY: "api-secret",
+};
+
+describe("readSettings", () => {
+  it("reads model access from the subscription token by default", () => {
+    expect(readSettings(env)).toEqual({
+      githubToken: "app-token",
+      owner: "acme",
+      repo: "widgets",
+      eventName: "pull_request_target",
+      eventPath: "/tmp/event.json",
+      model: "a-model",
+      credentials: { name: "CLAUDE_CODE_OAUTH_TOKEN", value: "oauth-secret" },
+      labels: { inProgress: "agent:in-progress", review: "agent:review" },
+      runUrl: undefined,
+    });
+  });
+
+  it("reads an API key when model access is set to api-key", () => {
+    const settings = readSettings({ ...env, FACTORY_MODEL_ACCESS: "api-key" });
+
+    expect(settings.credentials).toEqual({
+      name: "ANTHROPIC_API_KEY",
+      value: "api-secret",
+    });
+  });
+
+  it("takes labels and the run link from the environment", () => {
+    const settings = readSettings({
+      ...env,
+      FACTORY_LABEL_IN_PROGRESS: "bot:working",
+      FACTORY_LABEL_REVIEW: "bot:review",
+      GITHUB_SERVER_URL: "https://github.com",
+      GITHUB_RUN_ID: "99",
+    });
+
+    expect(settings.labels).toEqual({
+      inProgress: "bot:working",
+      review: "bot:review",
+    });
+    expect(settings.runUrl).toBe(
+      "https://github.com/acme/widgets/actions/runs/99"
+    );
+  });
+
+  it("fails naming every missing setting", () => {
+    expect(() => readSettings({ GITHUB_REPOSITORY: "acme/widgets" })).toThrow(
+      /FACTORY_GITHUB_TOKEN[\s\S]*FACTORY_MODEL[\s\S]*CLAUDE_CODE_OAUTH_TOKEN/
+    );
+  });
+});
+
+const labelledPayload = {
+  action: "labeled",
+  label: { name: "agent:review" },
+  pull_request: { number: 12 },
+  sender: { login: "bob", id: 2 },
+};
+
+describe("parseTriggerEvent", () => {
+  it("turns a labelled PR into a label-added event", () => {
+    expect(parseTriggerEvent("pull_request_target", labelledPayload)).toEqual({
+      kind: "label-added",
+      subject: { kind: "pull-request", number: 12 },
+      label: "agent:review",
+      sender: { login: "bob", id: 2 },
+    });
+  });
+
+  it("refuses events it cannot start a run from", () => {
+    expect(() => parseTriggerEvent("push", labelledPayload)).toThrow(/push/);
+    expect(() =>
+      parseTriggerEvent("pull_request", { ...labelledPayload, label: null })
+    ).toThrow(/not a labelled PR/);
+  });
+});
+
+describe("createJsonLineLogger", () => {
+  it("writes one JSON object per line with the time", () => {
+    const lines: string[] = [];
+    const logger = createJsonLineLogger({
+      write: (line) => lines.push(line),
+      now: () => new Date("2026-12-05T10:00:00Z"),
+    });
+
+    logger.log({ level: "info", event: "run.started", number: 12 });
+
+    expect(lines).toEqual([
+      '{"time":"2026-12-05T10:00:00.000Z","level":"info","event":"run.started","number":12}\n',
+    ]);
+  });
+});
