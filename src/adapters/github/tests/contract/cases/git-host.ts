@@ -126,6 +126,17 @@ export const gitHostCases: ContractCase[] = [
       }),
     outcome: { resolves: undefined },
   },
+  // changedPaths reads the local checkout with git, like pushCommits.
+  // changed-paths.test.ts covers real commits.
+  {
+    operation: "changedPaths",
+    name: "no commits change no paths and need no request",
+    seed: {},
+    recording: "changed-paths-none",
+    act: ({ gitHost }) =>
+      gitHost.changedPaths({ workdir: "/nonexistent", commits: [] }),
+    outcome: { resolves: [] },
+  },
   {
     operation: "addReviewComments",
     name: "posts the comments as one review on the latest commit",
