@@ -3,8 +3,10 @@
 An open-source software factory: agent tasks that turn tickets and PRs into
 reviewed, merged code.
 
-> **Status: just started.** One task: review posts a verdict on a PR labelled
-> `agent:review` (`.github/workflows/review.yml`).
+> **Status: just started.** Two tasks: implement opens a draft PR for a
+> ticket labelled `agent:implement` (`.github/workflows/implement.yml`) and
+> labels it `agent:review`; review fixes what it can and posts a verdict on a
+> PR labelled `agent:review` (`.github/workflows/review.yml`).
 
 ## Start slow
 
