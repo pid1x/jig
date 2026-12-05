@@ -13,6 +13,7 @@ const seed = () =>
         title: "Count widgets",
         body: "Closes #4",
         author: "bob",
+        authorAssociation: "MEMBER",
         headRef: "count-widgets",
         headSha: "def456",
         baseRef: "main",
@@ -20,10 +21,30 @@ const seed = () =>
         closesTickets: [4],
         labels: ["agent:review"],
         diff: "diff --git a/count.ts b/count.ts\n+export const count = 2;\n",
+        comments: [
+          {
+            author: "carol",
+            authorAssociation: "COLLABORATOR",
+            body: "Count must ignore broken widgets.",
+          },
+        ],
+        reviewComments: [
+          {
+            author: "carol",
+            authorAssociation: "OWNER",
+            body: "Name this constant in the plural.",
+          },
+        ],
       },
     ],
     tickets: [
-      { number: 4, title: "Count widgets", body: "Count returns the number." },
+      {
+        number: 4,
+        title: "Count widgets",
+        body: "Count returns the number.",
+        author: "bob",
+        authorAssociation: "MEMBER",
+      },
     ],
   });
 
@@ -78,13 +99,15 @@ describe("review preset", () => {
     ]);
   });
 
-  it("gives the agent the diff, the closed ticket and the coding standards to judge by", async () => {
+  it("gives the agent the diff, the closed ticket, collaborators' comments and the coding standards to judge by", async () => {
     // The fake agent passes only when the prompt holds what review must read.
     const github = await review(
       ({ prompt }) => {
         const sees = [
           "+export const count = 2;",
           "Count returns the number.",
+          "carol: Count must ignore broken widgets.",
+          "carol: Name this constant in the plural.",
           "STYLE.md",
           "<output>",
         ].every((text) => prompt.includes(text));

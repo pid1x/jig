@@ -2,11 +2,33 @@
 // an adapter. Issues and PRs share one number space on most git hosts, so
 // labels and comments take a plain number for either.
 
+/**
+ * How the author of a body or comment relates to the repository, as the git
+ * host reports it. Core trusts only OWNER, MEMBER and COLLABORATOR.
+ */
+export type AuthorAssociation =
+  | "OWNER"
+  | "MEMBER"
+  | "COLLABORATOR"
+  | "CONTRIBUTOR"
+  | "FIRST_TIME_CONTRIBUTOR"
+  | "FIRST_TIMER"
+  | "MANNEQUIN"
+  | "NONE";
+
+/** A top-level comment, or a review comment on a line of the diff. */
+export type Comment = {
+  author: string;
+  authorAssociation: AuthorAssociation;
+  body: string;
+};
+
 export type PullRequest = {
   number: number;
   title: string;
   body: string;
   author: string;
+  authorAssociation: AuthorAssociation;
   headRef: string;
   headSha: string;
   baseRef: string;
@@ -20,12 +42,16 @@ export type Ticket = {
   number: number;
   title: string;
   body: string;
+  author: string;
+  authorAssociation: AuthorAssociation;
 };
 
 export type GitHost = {
   getPullRequest(number: number): Promise<PullRequest>;
   /** Unified diff of the PR against its base. */
   getPullRequestDiff(number: number): Promise<string>;
+  /** Review comments on lines of the PR's diff, oldest first. */
+  listReviewComments(number: number): Promise<Comment[]>;
 };
 
 export type TicketTracker = {
@@ -34,6 +60,8 @@ export type TicketTracker = {
   /** Removing a label that is not there succeeds. */
   removeLabel(number: number, label: string): Promise<void>;
   addComment(number: number, body: string): Promise<void>;
+  /** Top-level comments on a ticket or PR, oldest first. */
+  listComments(number: number): Promise<Comment[]>;
 };
 
 export type ModelCredentials = { name: string; value: string };

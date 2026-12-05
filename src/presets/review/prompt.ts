@@ -7,6 +7,11 @@ const ticketSection = ({ tickets }: RunContext): string =>
         .map((t) => `### Ticket #${t.number}: ${t.title}\n\n${t.body}`)
         .join("\n\n");
 
+const commentSection = ({ comments }: RunContext): string =>
+  comments.length === 0
+    ? "No comments yet."
+    : comments.map((c) => `- ${c.author}: ${c.body}`).join("\n");
+
 export const reviewPrompt = (
   context: RunContext,
   standards: string[]
@@ -34,6 +39,10 @@ ${pullRequest.body}
 ## The ticket it closes
 
 ${ticketSection(context)}
+
+## Comments on the PR by its maintainers
+
+${commentSection(context)}
 
 ## Diff against ${pullRequest.baseRef}
 
