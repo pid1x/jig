@@ -64,10 +64,16 @@ const main = async () => {
         workdir: path.resolve(values.workdir),
         model: settings.model,
         credentials: settings.credentials,
-        labels: { inProgress: settings.labels.inProgress },
+        labels: {
+          inProgress: settings.labels.inProgress,
+          blocked: settings.labels.blocked,
+        },
+        runUrl: settings.runUrl,
       },
     });
     logger.log({ level: "info", event: "cli.done", task: taskName, outcome });
+    // A blocked run has explained itself on GitHub; the CI run still goes red.
+    if (outcome.status === "blocked") process.exitCode = 1;
   } catch (error) {
     logger.log({
       level: "error",

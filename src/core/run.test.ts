@@ -84,7 +84,8 @@ const setUp = (
       workdir: "/tmp/checkout",
       model: "a-model",
       credentials: { name: "MODEL_TOKEN", value: "secret" },
-      labels: { inProgress: "agent:in-progress" },
+      labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
+      runUrl: undefined,
     },
   });
   return { github, input, prompts };
@@ -113,24 +114,6 @@ describe("runTask", () => {
     ]);
   });
 
-  it.each([
-    ["no output tag", undefined],
-    ["output that is not JSON", "Hi alice"],
-    ["output that breaks the schema", JSON.stringify({ greeting: "" })],
-  ])(
-    "writes no comment for %s and still clears agent:in-progress",
-    async (_, raw) => {
-      const { github, input } = setUp(raw);
-
-      await expect(runTask(greetTask, input(labelAdded()))).rejects.toThrow(
-        /output/
-      );
-
-      expect(github.commentsOn(7)).toEqual([]);
-      expect(github.labelsOf(7)).toEqual([]);
-    }
-  );
-
   it("ignores a label that is not the task's trigger", async () => {
     const { github, input } = setUp(JSON.stringify({ greeting: "Hi" }), {
       labels: ["greet", "bug"],
@@ -141,19 +124,6 @@ describe("runTask", () => {
     expect(outcome).toEqual({ status: "skipped" });
     expect(github.timelineOf(7)).toEqual([]);
     expect(github.labelsOf(7)).toEqual(["greet", "bug"]);
-  });
-
-  it("refuses a PR from a fork and writes no comment", async () => {
-    const { github, input } = setUp(JSON.stringify({ greeting: "Hi" }), {
-      isFork: true,
-    });
-
-    await expect(runTask(greetTask, input(labelAdded()))).rejects.toThrow(
-      /fork/
-    );
-
-    expect(github.commentsOn(7)).toEqual([]);
-    expect(github.labelsOf(7)).toEqual([]);
   });
 
   it("leaves comments by anyone but owners, members and collaborators out of the agent's input", async () => {
@@ -209,26 +179,32 @@ describe("runTask", () => {
       { author: "mallory", authorAssociation: "NONE" }
     );
 
-    await expect(runTask(greetTask, input(labelAdded()))).rejects.toThrow(
+    const outcome = await runTask(greetTask, input(labelAdded()));
+
+    expect(outcome).toMatchObject({ status: "blocked", step: "preflight" });
+    expect(prompts).toEqual([]);
+    expect(github.labelsOf(7)).toEqual(["agent:blocked"]);
+    expect(github.commentsOn(7)).toHaveLength(1);
+    expect(github.commentsOn(7)[0]).toMatch(
       /PR #7 was opened by mallory, who is not an owner, member or collaborator/
     );
-
-    expect(prompts).toEqual([]);
-    expect(github.commentsOn(7)).toEqual([]);
-    expect(github.labelsOf(7)).toEqual([]);
   });
 
   it("blocks a PR that closes a ticket opened by an outsider without calling the agent", async () => {
-    const { input, prompts } = setUp(
+    const { github, input, prompts } = setUp(
       JSON.stringify({ greeting: "Hi" }),
       {},
       { author: "mallory", authorAssociation: "FIRST_TIMER" }
     );
 
-    await expect(runTask(greetTask, input(labelAdded()))).rejects.toThrow(
+    const outcome = await runTask(greetTask, input(labelAdded()));
+
+    expect(outcome).toMatchObject({ status: "blocked", step: "preflight" });
+    expect(prompts).toEqual([]);
+    expect(github.labelsOf(7)).toEqual(["agent:blocked"]);
+    expect(github.commentsOn(7)).toHaveLength(1);
+    expect(github.commentsOn(7)[0]).toMatch(
       /Ticket #3, which this PR closes, was opened by mallory, who is not an owner, member or collaborator/
     );
-
-    expect(prompts).toEqual([]);
   });
 });

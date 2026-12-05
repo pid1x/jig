@@ -70,7 +70,8 @@ const review = async (
       workdir: "/tmp/pr",
       model: "a-model",
       credentials: { name: "MODEL_TOKEN", value: "secret" },
-      labels: { inProgress: "agent:in-progress" },
+      labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
+      runUrl: undefined,
     },
   });
   return github;
