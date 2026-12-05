@@ -81,6 +81,37 @@ describe("Sandcastle agent", () => {
     );
   });
 
+  it("commits on the checked-out head and logs to a file of its own", async () => {
+    sandcastle.run.mockResolvedValue({ output: "", commits: [] });
+
+    await agentLoggingTo().run(request);
+
+    expect(sandcastle.run).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sandbox: "no-sandbox",
+        branchStrategy: { type: "head" },
+        logging: expect.objectContaining({
+          type: "file",
+          path: expect.stringMatching(/\/factory-agent-[^/]+\/agent\.log$/),
+        }),
+      })
+    );
+  });
+
+  it("lets Claude Code act without asking and without crediting itself", async () => {
+    sandcastle.run.mockResolvedValue({ output: "", commits: [] });
+
+    await agentLoggingTo().run(request);
+
+    expect(sandcastle.claudeCode).toHaveBeenCalledWith(
+      "claude-test",
+      expect.objectContaining({
+        permissionMode: "bypassPermissions",
+        config: expect.objectContaining({ includeCoAuthoredBy: false }),
+      })
+    );
+  });
+
   it("passes only the model credentials and denies pushing by default", async () => {
     sandcastle.run.mockResolvedValue({ output: "", commits: [] });
 

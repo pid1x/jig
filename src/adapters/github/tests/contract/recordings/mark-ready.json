@@ -22,6 +22,7 @@
       "request": {
         "method": "POST",
         "path": "/graphql",
+        "query": "markPullRequestReadyForReview",
         "body": {
           "variables": {
             "id": "PR_kwDOAAAAAAAAA12"

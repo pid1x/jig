@@ -5,6 +5,7 @@
       "request": {
         "method": "POST",
         "path": "/graphql",
+        "query": "closedByPullRequestsReferences",
         "body": {
           "variables": {
             "owner": "acme",
@@ -24,6 +25,10 @@
                     {
                       "number": 12,
                       "state": "OPEN"
+                    },
+                    {
+                      "number": 14,
+                      "state": "MERGED"
                     }
                   ]
                 }

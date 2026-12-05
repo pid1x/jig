@@ -72,6 +72,7 @@
       "request": {
         "method": "POST",
         "path": "/graphql",
+        "query": "closingIssuesReferences",
         "body": {
           "variables": {
             "owner": "acme",
