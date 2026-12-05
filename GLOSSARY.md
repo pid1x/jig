@@ -3,6 +3,10 @@
 The words this repo uses for a software factory. When you reach for a word
 under _Avoid_, use the term above it.
 
+**Jig**: this product: the CLI that runs tasks, the API for defining them,
+and the tasks it ships as presets. A user builds their software factory with
+Jig; Jig is not the factory itself.
+
 ## Tasks and runs
 
 **Task**: a kind of work the factory performs, defined once and run many

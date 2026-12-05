@@ -13,8 +13,8 @@ touched, so editing a large file means splitting it in the same change.
 
 ## Words
 
-This repo builds a software factory. Use the terms in
-[GLOSSARY.md](./GLOSSARY.md), and only those, in code, docs, issues and PRs.
+This repo builds Jig, a toolkit for building a software factory. Use the terms
+in [GLOSSARY.md](./GLOSSARY.md), and only those, in code, docs, issues and PRs.
 The `software-factory` skill explains them in depth.
 
 ## This repo is public
@@ -32,5 +32,5 @@ human, never by a run. A factory that edits its own brakes can remove them.
 
 ### Issue tracker
 
-Issues and PRDs live as GitHub issues on `pid1x/software-factory`, managed
+Issues and PRDs live as GitHub issues on `pid1x/jig`, managed
 with the `gh` CLI. See `docs/agents/issue-tracker.md`.

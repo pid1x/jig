@@ -1,7 +1,7 @@
 # Issue tracker: GitHub
 
 Issues and PRDs for this repo live as GitHub issues on
-`pid1x/software-factory`. Use the `gh` CLI for all operations.
+`pid1x/jig`. Use the `gh` CLI for all operations.
 
 ## Conventions
 

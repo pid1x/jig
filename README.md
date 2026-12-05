@@ -1,7 +1,10 @@
-# software-factory
+# Jig
 
-An open-source software factory: agent tasks that turn tickets and PRs into
-reviewed, merged code.
+Build your own software factory: agent tasks that turn tickets and PRs into
+reviewed, merged code, with brakes.
+
+A jig (/dʒɪɡ/) is the workshop fixture that guides a tool, so every part comes
+out the same no matter who holds it. Jig does that for agents.
 
 > **Status: just started.** No tasks yet.
 
