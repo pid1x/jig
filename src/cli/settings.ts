@@ -39,17 +39,30 @@ const baseSchema = z.object({
   FACTORY_BOT_LOGIN: z.string().min(1).optional(),
 });
 
-const settingsSchema = baseSchema.superRefine((env, context) => {
-  const name = env.FACTORY_GIT_AUTHOR_NAME;
-  const email = env.FACTORY_GIT_AUTHOR_EMAIL;
-  if ((name === undefined) === (email === undefined)) return;
-  const missing = name ? "FACTORY_GIT_AUTHOR_EMAIL" : "FACTORY_GIT_AUTHOR_NAME";
-  context.addIssue({
-    code: "custom",
+type GitIdentityPart = "FACTORY_GIT_AUTHOR_NAME" | "FACTORY_GIT_AUTHOR_EMAIL";
+
+// Refuses an env that sets `other` without `missing`.
+const bothIdentityParts = (
+  missing: GitIdentityPart,
+  other: GitIdentityPart
+): [
+  check: (env: z.infer<typeof baseSchema>) => boolean,
+  params: { path: string[]; message: string },
+] => [
+  (env) => env[other] === undefined || env[missing] !== undefined,
+  {
     path: [missing],
     message: `${missing} is not set; set both parts of the git identity or neither`,
-  });
-});
+  },
+];
+
+const settingsSchema = baseSchema
+  .refine(
+    ...bothIdentityParts("FACTORY_GIT_AUTHOR_EMAIL", "FACTORY_GIT_AUTHOR_NAME")
+  )
+  .refine(
+    ...bothIdentityParts("FACTORY_GIT_AUTHOR_NAME", "FACTORY_GIT_AUTHOR_EMAIL")
+  );
 
 export type Settings = {
   githubToken: string;
@@ -91,11 +104,11 @@ export const readSettings = (
     );
   }
   const values = parsed.data;
-  const [owner = "", repo = ""] = values.GITHUB_REPOSITORY.split("/");
+  const slash = values.GITHUB_REPOSITORY.indexOf("/");
   return {
     githubToken: values.FACTORY_GITHUB_TOKEN,
-    owner,
-    repo,
+    owner: values.GITHUB_REPOSITORY.slice(0, slash),
+    repo: values.GITHUB_REPOSITORY.slice(slash + 1),
     eventName: values.GITHUB_EVENT_NAME,
     eventPath: values.GITHUB_EVENT_PATH,
     model: config.model.name,
@@ -110,6 +123,7 @@ export const readSettings = (
       : undefined,
     checkCommand: config.checkCommand,
     commitAuthor:
+      // Stryker disable next-line LogicalOperator: the schema refuses half an identity, so || and && agree
       values.FACTORY_GIT_AUTHOR_NAME && values.FACTORY_GIT_AUTHOR_EMAIL
         ? {
             name: values.FACTORY_GIT_AUTHOR_NAME,

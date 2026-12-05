@@ -42,6 +42,7 @@ export const DEFAULT_CONFIG_PATH = "software-factory.json";
 
 /** Reads and parses the config file at `file`. A missing file fails. */
 export const readConfig = async (file: string): Promise<Config> => {
+  // Stryker disable next-line StringLiteral: JSON.parse decodes a Buffer as UTF-8 too, so no encoding changes the result
   const text = await readFile(file, "utf8").catch((error: unknown) => {
     throw new Error(
       `No config file at ${file}. Create it; {} uses every default.`,
