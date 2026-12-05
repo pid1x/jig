@@ -54,7 +54,12 @@ const parseCommand = () => {
   };
 };
 
-const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
+type Clock = () => Date;
+
+const toRunSettings = (
+  settings: Settings,
+  { workdir, now }: { workdir: string; now: Clock }
+): RunSettings => ({
   workdir,
   model: settings.model,
   credentials: settings.credentials,
@@ -64,13 +69,13 @@ const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
   },
   runUrl: settings.runUrl,
   // Outside CI the clock keeps the branches of local runs apart.
-  runId: settings.runId ?? `local-${Date.now()}`,
+  runId: settings.runId ?? `local-${now().getTime()}`,
   commitAuthor: settings.commitAuthor,
   protectedPaths: settings.protectedPaths,
   botLogin: settings.botLogin,
 });
 
-const runCommand = async (logger: Logger) => {
+const runCommand = async ({ logger, now }: { logger: Logger; now: Clock }) => {
   const { taskName, workdir, configPath } = parseCommand();
   const settings = readSettings(process.env, await readConfig(configPath));
   // The agent inherits this process's env; it must hold no tokens. The
@@ -98,7 +103,7 @@ const runCommand = async (logger: Logger) => {
         : undefined,
       logger,
     },
-    settings: toRunSettings(settings, workdir),
+    settings: toRunSettings(settings, { workdir, now }),
   });
   logger.log({ level: "info", event: "cli.done", task: taskName, outcome });
   // A blocked run has explained itself on GitHub; the CI run still goes red.
@@ -106,12 +111,13 @@ const runCommand = async (logger: Logger) => {
 };
 
 const main = async () => {
+  const now: Clock = () => new Date();
   const logger = createJsonLineLogger({
     write: (line) => process.stdout.write(line),
-    now: () => new Date(),
+    now,
   });
   try {
-    await runCommand(logger);
+    await runCommand({ logger, now });
   } catch (error) {
     logger.log({
       level: "error",
