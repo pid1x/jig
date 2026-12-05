@@ -5,8 +5,9 @@ order:
 
 1. `npm run format:check`: Prettier
 2. `npm run lint`: oxlint (`.oxlintrc.json`)
-3. `npm run typecheck`: `tsc` with no emit
-4. `npm run test`: Vitest
+3. `npm run lint:modules`: every module in `src/` has tests
+4. `npm run typecheck`: `tsc` with no emit
+5. `npm run test`: Vitest
 
 The pre-commit hook refuses any file over 5000 tokens, including one you only
 touched, so editing a large file means splitting it in the same change.
