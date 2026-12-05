@@ -32,6 +32,7 @@ const settings: RunSettings = {
   credentials: { name: "MODEL_TOKEN", value: "secret" },
   labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
   runUrl: "https://ci.example/runs/42",
+  runId: "1",
 };
 
 type Options = {

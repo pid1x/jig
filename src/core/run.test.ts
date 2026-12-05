@@ -86,6 +86,7 @@ const setUp = (
       credentials: { name: "MODEL_TOKEN", value: "secret" },
       labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
       runUrl: undefined,
+      runId: "1",
     },
   });
   return { github, input, prompts };

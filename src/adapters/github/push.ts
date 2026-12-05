@@ -31,18 +31,18 @@ export const pushCommits = async (
   { token, remoteUrl }: PushTarget,
   { workdir, branch, expectedHead, commits, author }: CommitPush
 ): Promise<void> => {
+  const [first] = commits;
   const last = commits.at(-1);
-  if (!last) return;
+  if (!first || !last) return;
+  // A new branch starts at the parent of the run's first commit.
+  const base =
+    expectedHead ?? (await git(workdir, ["rev-parse", `${first.sha}^`]));
   const line = (
-    await git(workdir, [
-      "rev-list",
-      "--reverse",
-      `${expectedHead}..${last.sha}`,
-    ])
+    await git(workdir, ["rev-list", "--reverse", `${base}..${last.sha}`])
   ).split("\n");
   if (line.join(" ") !== commits.map((c) => c.sha).join(" ")) {
     throw new Error(
-      `The commits to push are not a line on ${expectedHead}: git has ` +
+      `The commits to push are not a line on ${base}: git has ` +
         `[${line.join(", ")}], the run names [${commits.map((c) => c.sha).join(", ")}].`
     );
   }
@@ -53,7 +53,7 @@ export const pushCommits = async (
     GIT_COMMITTER_NAME: author.name,
     GIT_COMMITTER_EMAIL: author.email,
   };
-  let parent = expectedHead;
+  let parent = base;
   for (const { sha, message } of commits) {
     const tree = await git(workdir, ["rev-parse", `${sha}^{tree}`]);
     parent = await git(
@@ -64,7 +64,8 @@ export const pushCommits = async (
   }
 
   const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
-  // No --force: git refuses if the branch moved past expectedHead.
+  // No --force: git refuses if the branch moved past expectedHead. A new
+  // branch has a name no earlier run used, so nothing is there to refuse.
   await git(workdir, ["push", remoteUrl, `${parent}:refs/heads/${branch}`], {
     GIT_CONFIG_COUNT: "1",
     GIT_CONFIG_KEY_0: "http.extraheader",

@@ -35,9 +35,11 @@ const baseSchema = z.object({
     .default("oauth-token"),
   FACTORY_LABEL_IN_PROGRESS: z.string().min(1).default("agent:in-progress"),
   FACTORY_LABEL_REVIEW: z.string().min(1).default("agent:review"),
+  FACTORY_LABEL_IMPLEMENT: z.string().min(1).default("agent:implement"),
   FACTORY_LABEL_BLOCKED: z.string().min(1).default("agent:blocked"),
   GITHUB_SERVER_URL: z.string().optional(),
   GITHUB_RUN_ID: z.string().optional(),
+  GITHUB_RUN_ATTEMPT: z.string().optional(),
   FACTORY_CHECK_COMMAND: z.string().min(1).optional(),
   FACTORY_GIT_AUTHOR_NAME: z.string().min(1).optional(),
   FACTORY_GIT_AUTHOR_EMAIL: z.string().min(1).optional(),
@@ -63,9 +65,16 @@ export type Settings = {
   eventPath: string;
   model: string;
   credentials: ModelCredentials;
-  labels: { inProgress: string; review: string; blocked: string };
+  labels: {
+    inProgress: string;
+    review: string;
+    implement: string;
+    blocked: string;
+  };
   /** Link to the CI run page, for comments. */
   runUrl: string | undefined;
+  /** The CI run and attempt, unique per run; undefined outside CI. */
+  runId: string | undefined;
   /** The consumer's checks, run before the run pushes commits. */
   checkCommand: string | undefined;
   /** The factory's git identity, author of commits the run pushes. */
@@ -102,12 +111,16 @@ export const readSettings = (
     labels: {
       inProgress: s.FACTORY_LABEL_IN_PROGRESS,
       review: s.FACTORY_LABEL_REVIEW,
+      implement: s.FACTORY_LABEL_IMPLEMENT,
       blocked: s.FACTORY_LABEL_BLOCKED,
     },
     runUrl:
       s.GITHUB_SERVER_URL && s.GITHUB_RUN_ID
         ? `${s.GITHUB_SERVER_URL}/${s.GITHUB_REPOSITORY}/actions/runs/${s.GITHUB_RUN_ID}`
         : undefined,
+    runId: s.GITHUB_RUN_ID
+      ? `${s.GITHUB_RUN_ID}-${s.GITHUB_RUN_ATTEMPT ?? "1"}`
+      : undefined,
     checkCommand: s.FACTORY_CHECK_COMMAND,
     commitAuthor:
       s.FACTORY_GIT_AUTHOR_NAME && s.FACTORY_GIT_AUTHOR_EMAIL

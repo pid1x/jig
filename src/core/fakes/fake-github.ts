@@ -1,9 +1,10 @@
 // An in-memory git host and ticket tracker. Tests seed it, run a task, and
 // assert on what a human would see: labels, comments and the order they
-// changed in.
+// changed in, plus the branches pushed and the PRs opened.
 
 import type {
   Comment,
+  DraftPullRequest,
   GitHost,
   GitIdentity,
   LineComment,
@@ -95,6 +96,8 @@ const createState = (seed: FakeGitHubSeed) => {
     timelines,
     branches,
     drafts,
+    /** Numbers of the PRs opened through the port, in order. */
+    opened: [] as number[],
     exists,
     record,
   };
@@ -102,22 +105,59 @@ const createState = (seed: FakeGitHubSeed) => {
 
 type State = ReturnType<typeof createState>;
 
+// A push never forces: an existing branch must still be at the expected
+// tip, and a new branch (no expected tip) must not exist yet.
 const pushTo =
   ({ branches }: State): GitHost["pushCommits"] =>
   async ({ branch, expectedHead, commits, author }) => {
     const current = branches.get(branch);
-    if (!current) throw new Error(`No branch ${branch}`);
-    const tip = current.at(-1)?.sha;
-    if (tip !== expectedHead) {
+    if (expectedHead === undefined && current) {
+      throw new Error(`Push to new branch ${branch} rejected: it exists`);
+    }
+    const tip = current?.at(-1)?.sha;
+    if (expectedHead !== undefined && tip !== expectedHead) {
       throw new Error(
         `Push to ${branch} rejected: its tip is ${tip}, not ${expectedHead}`
       );
     }
     branches.set(branch, [
-      ...current,
+      ...(current ?? []),
       ...commits.map(({ sha, message }) => ({ sha, message, author })),
     ]);
   };
+
+// The closing keywords, e.g. "Closes #21" or "fixes #3".
+const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
+
+const closedBy = (body: string): number[] =>
+  [...body.matchAll(CLOSING)].map((match) => Number(match[1]));
+
+const openDraft = (state: State, draft: DraftPullRequest): number => {
+  const { pullRequests, tickets, branches, labels, comments } = state;
+  const commits = branches.get(draft.head);
+  if (!commits) throw new Error(`No branch ${draft.head} to open a PR from`);
+  const number = Math.max(0, ...pullRequests.keys(), ...tickets.keys()) + 1;
+  pullRequests.set(number, {
+    number,
+    title: draft.title,
+    body: draft.body,
+    author: "factory[bot]",
+    authorAssociation: "NONE",
+    headRef: draft.head,
+    headSha: commits.at(-1)?.sha ?? "",
+    baseRef: "main",
+    isFork: false,
+    closesTickets: closedBy(draft.body),
+    labels: [],
+    diff: "",
+    draft: true,
+  });
+  labels.set(number, []);
+  comments.set(number, []);
+  state.drafts.add(number);
+  state.opened.push(number);
+  return number;
+};
 
 const createFakeGitHost = (state: State): GitHost => {
   const { pullRequests, drafts, record } = state;
@@ -159,6 +199,7 @@ const createFakeGitHost = (state: State): GitHost => {
     },
     noreplyAddress: ({ login, id }) =>
       `${id}+${login}@users.noreply.github.com`,
+    openDraftPullRequest: async (draft) => openDraft(state, draft),
   };
 };
 
@@ -215,5 +256,14 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
     timelineOf,
     isDraft: (number: number) => state.drafts.has(number),
     commitsOn: (branch: string) => [...(state.branches.get(branch) ?? [])],
+    branches: () => [...state.branches.keys()],
+    /** PRs opened during the test, with their current labels. */
+    openedPullRequests: () =>
+      state.opened.flatMap((number) => {
+        const pr = state.pullRequests.get(number);
+        const labels = [...(state.labels.get(number) ?? [])];
+        const draft = state.drafts.has(number);
+        return pr ? [{ ...pr, labels, draft }] : [];
+      }),
   };
 };

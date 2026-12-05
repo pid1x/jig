@@ -12,9 +12,12 @@ import type {
   Ticket,
 } from "./ports.js";
 
-export type LabelAddedTrigger = {
+/** What a run works on. */
+export type SubjectKind = "pull-request" | "ticket";
+
+export type LabelAddedTrigger<Subject extends SubjectKind = SubjectKind> = {
   kind: "label-added";
-  subject: "pull-request";
+  subject: Subject;
   label: string;
 };
 
@@ -22,7 +25,7 @@ export type Trigger = LabelAddedTrigger;
 
 export type LabelAddedEvent = {
   kind: "label-added";
-  subject: { kind: "pull-request"; number: number };
+  subject: { kind: SubjectKind; number: number };
   label: string;
   /** The human who added the label. */
   sender: { login: string; id: number };
@@ -30,15 +33,10 @@ export type LabelAddedEvent = {
 
 export type TriggerEvent = LabelAddedEvent;
 
-/** What a task's prompt and actions see about the subject of the run. */
-export type RunContext = {
-  pullRequest: PullRequest;
-  diff: string;
-  /** Tickets the PR closes. */
-  tickets: Ticket[];
+type CommonContext = {
   /**
-   * Top-level and review comments on the PR by owners, members and
-   * collaborators. Comments by anyone else never reach the task.
+   * Comments on the subject by owners, members and collaborators. Comments
+   * by anyone else never reach the task.
    */
   comments: Comment[];
   sender: LabelAddedEvent["sender"];
@@ -46,8 +44,27 @@ export type RunContext = {
   outputInstructions: string;
 };
 
-/** A change core applies to the subject after the output validates. */
+/** What a task on a PR sees. Comments include review comments. */
+export type PullRequestContext = CommonContext & {
+  pullRequest: PullRequest;
+  diff: string;
+  /** Tickets the PR closes. */
+  tickets: Ticket[];
+};
+
+/** What a task on a ticket sees. */
+export type TicketContext = CommonContext & { ticket: Ticket };
+
+/** What a task on a PR sees; the name tasks on PRs were written against. */
+export type RunContext = PullRequestContext;
+
+export type ContextOf<Subject extends SubjectKind> = Subject extends "ticket"
+  ? TicketContext
+  : PullRequestContext;
+
+/** A change core applies after the output validates. */
 export type Action =
+  /** A comment on the subject. */
   | { kind: "comment"; body: string }
   /**
    * Push commits the agent made to the PR branch, one per entry. Core adds a
@@ -57,16 +74,42 @@ export type Action =
   /** Comment on lines of the PR's diff, as one review. */
   | { kind: "review-comments"; comments: LineComment[] }
   /** Mark a draft PR ready, so it is the human's turn. */
-  | { kind: "mark-ready" };
+  | { kind: "mark-ready" }
+  /**
+   * Push commits the agent made to a fresh branch for this run (with the
+   * same trailer), open a draft PR from it and add the labels to that PR.
+   */
+  | {
+      kind: "open-draft-pull-request";
+      title: string;
+      body: string;
+      labels: string[];
+      commits: CommitToPush[];
+    };
 
-export type TaskDefinition<Output> = {
+export type TaskDefinition<
+  Output,
+  Subject extends SubjectKind = "pull-request",
+> = {
   name: string;
-  trigger: Trigger;
-  prompt: (context: RunContext) => string;
+  trigger: LabelAddedTrigger<Subject>;
+  /**
+   * Task-specific checks before the agent is called. Throw a PreflightError
+   * whose message says what is wrong and how to fix it; the run blocks.
+   */
+  preflight?: (context: ContextOf<Subject>) => void;
+  prompt: (context: ContextOf<Subject>) => string;
   output: z.ZodType<Output>;
-  actions: (output: Output, context: RunContext) => Action[];
+  actions: (output: Output, context: ContextOf<Subject>) => Action[];
 };
 
-export const defineTask = <Output>(
-  task: TaskDefinition<Output>
-): TaskDefinition<Output> => task;
+/** A task on any subject, as the run entry takes it. */
+export type AnyTask<Output> =
+  TaskDefinition<Output, "pull-request"> | TaskDefinition<Output, "ticket">;
+
+export const defineTask = <
+  Output,
+  Subject extends SubjectKind = "pull-request",
+>(
+  task: TaskDefinition<Output, Subject>
+): TaskDefinition<Output, Subject> => task;

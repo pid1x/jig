@@ -1,8 +1,9 @@
 // The git host half of the GitHub adapter: pull requests, their diffs and
-// review comments, and pushing commits.
+// review comments, pushing commits and opening draft PRs.
 
 import { z } from "zod";
 import type { GitHost, PullRequest } from "../../core/ports.js";
+import { openDraftPullRequest } from "./draft.js";
 import { pushCommits, type PushTarget } from "./push.js";
 import { addReviewComments, markReady } from "./review.js";
 import {
@@ -75,5 +76,7 @@ export const createGitHost = (
   addReviewComments: (number, comments) =>
     addReviewComments({ octokit, repo }, number, comments),
   markReady: (number) => markReady({ octokit, repo }, number),
+  openDraftPullRequest: (draft) =>
+    openDraftPullRequest({ octokit, repo }, draft),
   noreplyAddress: ({ login, id }) => `${id}+${login}@users.noreply.github.com`,
 });

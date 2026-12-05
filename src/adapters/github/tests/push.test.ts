@@ -131,4 +131,24 @@ describe("GitHub adapter pushCommits", () => {
       "1+alice@users.noreply.github.com"
     );
   });
+
+  it("creates a new branch from the parent of the first commit when no head is expected", async () => {
+    const { remote, checkout, head, gitHost } = await setUp();
+    const f1 = await commitFile(checkout, "a.ts", "wip 1");
+
+    await gitHost.pushCommits({
+      workdir: checkout,
+      branch: "agent/implement-7-1001-1",
+      expectedHead: undefined,
+      commits: [{ sha: f1, message: "Add a" }],
+      author: BOT,
+    });
+
+    expect(
+      await git(remote, "log", "--format=%s", "agent/implement-7-1001-1")
+    ).toBe("Add a\nAdd a widget");
+    expect(await git(remote, "rev-parse", "agent/implement-7-1001-1^")).toBe(
+      head
+    );
+  });
 });

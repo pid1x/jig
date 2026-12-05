@@ -55,6 +55,7 @@ const review = async ({ agent, wrap = (host) => host }: Setup) => {
       credentials: { name: "MODEL_TOKEN", value: "secret" },
       labels: { inProgress: "agent:in-progress", blocked: "agent:blocked" },
       runUrl: undefined,
+      runId: "1",
       commitAuthor: { name: "factory[bot]", email: "9+factory[bot]@x" },
     },
   });

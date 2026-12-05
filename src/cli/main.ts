@@ -9,15 +9,25 @@ import { createCommandCheckRunner } from "../adapters/checks/index.js";
 import { createGitHubAdapter } from "../adapters/github/index.js";
 import { createSandcastleAgent } from "../adapters/sandcastle/index.js";
 import type { Logger } from "../core/ports.js";
-import { runTask, type RunSettings } from "../core/run.js";
+import { runTask, type RunInput, type RunSettings } from "../core/run.js";
+import { implementTask } from "../presets/implement/index.js";
 import { reviewTask } from "../presets/review/index.js";
 import { parseTriggerEvent } from "./event.js";
 import { createJsonLineLogger } from "./logger.js";
 import { readSettings, SECRET_ENV_NAMES, type Settings } from "./settings.js";
 
+// Each task's output type differs, so each entry starts its own run.
 const TASKS = {
-  review: (settings: Settings) =>
-    reviewTask({ triggerLabel: settings.labels.review }),
+  review: (settings: Settings, input: RunInput) =>
+    runTask(reviewTask({ triggerLabel: settings.labels.review }), input),
+  implement: (settings: Settings, input: RunInput) =>
+    runTask(
+      implementTask({
+        triggerLabel: settings.labels.implement,
+        reviewLabel: settings.labels.review,
+      }),
+      input
+    ),
 };
 
 const isTaskName = (name: string): name is keyof typeof TASKS => name in TASKS;
@@ -45,6 +55,8 @@ const toRunSettings = (settings: Settings, workdir: string): RunSettings => ({
     blocked: settings.labels.blocked,
   },
   runUrl: settings.runUrl,
+  // Outside CI the clock keeps the branches of local runs apart.
+  runId: settings.runId ?? `local-${Date.now()}`,
   commitAuthor: settings.commitAuthor,
 });
 
@@ -65,7 +77,7 @@ const runCommand = async (logger: Logger) => {
     repo: settings.repo,
   });
 
-  const outcome = await runTask(TASKS[taskName](settings), {
+  const outcome = await TASKS[taskName](settings, {
     event,
     ports: {
       gitHost: github.gitHost,
