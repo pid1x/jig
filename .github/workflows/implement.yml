@@ -75,7 +75,9 @@ jobs:
         run: |
           git config user.name "$BOT_NAME"
           git config user.email "$BOT_EMAIL"
-          npm ci
+          # No install scripts: they could rewrite ../factory, which the
+          # next step runs with the secrets.
+          npm ci --ignore-scripts
 
       - name: Run implement
         working-directory: factory
