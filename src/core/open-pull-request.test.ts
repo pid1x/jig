@@ -16,7 +16,7 @@ const buildTask = (
 ) =>
   defineTask({
     name: "build",
-    trigger: { kind: "label-added", subject: "ticket", label: "build" },
+    trigger: { subject: "ticket", label: "build" },
     prompt: (context) => `Build #${context.ticket.number}.`,
     output,
     actions,

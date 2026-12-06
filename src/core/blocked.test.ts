@@ -11,7 +11,7 @@ import { defineTask, type LabelAddedEvent } from "./task.js";
 // run entry with a made-up task.
 const greetTask = defineTask({
   name: "greet",
-  trigger: { kind: "label-added", subject: "pull-request", label: "greet" },
+  trigger: { subject: "pull-request", label: "greet" },
   prompt: (context) => `Greet.\n\n${context.outputInstructions}`,
   output: z.object({ greeting: z.string().min(1) }),
   actions: (output) => [{ kind: "comment", body: output.greeting }],

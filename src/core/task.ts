@@ -15,8 +15,8 @@ import type {
 /** What a run works on. */
 export type SubjectKind = "pull-request" | "ticket";
 
+/** A run starts when someone adds `label` to a subject of this kind. */
 export type LabelAddedTrigger<Subject extends SubjectKind = SubjectKind> = {
-  kind: "label-added";
   subject: Subject;
   label: string;
 };

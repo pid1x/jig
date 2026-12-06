@@ -10,7 +10,7 @@ import { defineTask } from "./task.js";
 // agent's commits to the PR.
 const tidyTask = defineTask({
   name: "tidy",
-  trigger: { kind: "label-added", subject: "pull-request", label: "tidy" },
+  trigger: { subject: "pull-request", label: "tidy" },
   prompt: () => "Tidy.",
   output: z.object({ commits: z.array(z.string()) }),
   actions: ({ commits }) => [

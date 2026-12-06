@@ -78,8 +78,6 @@ export const reviewTask = (
   return defineTask({
     name: "review",
     trigger: {
-      // Stryker disable next-line StringLiteral: the Trigger type allows only "label-added" and no run reads the kind, so tsc alone rejects any other literal
-      kind: "label-added",
       subject: "pull-request",
       label: triggerLabel,
     },

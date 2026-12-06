@@ -13,7 +13,7 @@ import { defineTask, type LabelAddedEvent } from "./task.js";
 // run lifecycle without depending on any preset.
 const greetTask = defineTask({
   name: "greet",
-  trigger: { kind: "label-added", subject: "pull-request", label: "greet" },
+  trigger: { subject: "pull-request", label: "greet" },
   prompt: (context) =>
     [
       `Greet the author of PR #${context.pullRequest.number}.`,
@@ -338,7 +338,6 @@ describe("runTask", () => {
       const readyTask = defineTask({
         name: "ready",
         trigger: {
-          kind: "label-added",
           subject: "pull-request",
           label: "greet",
         },

@@ -10,7 +10,7 @@ import { defineTask } from "./task.js";
 // summary per commit. The run pushes them to the PR branch.
 const tidyTask = defineTask({
   name: "tidy",
-  trigger: { kind: "label-added", subject: "pull-request", label: "tidy" },
+  trigger: { subject: "pull-request", label: "tidy" },
   prompt: (context) => `Tidy PR #${context.pullRequest.number}.`,
   output: z.object({
     fixes: z.array(z.object({ commit: z.string(), summary: z.string() })),
