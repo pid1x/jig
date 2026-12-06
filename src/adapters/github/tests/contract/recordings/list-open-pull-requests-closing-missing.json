@@ -1,0 +1,42 @@
+{
+  "source": "Hand-written from GitHub's documented GraphQL schema for Issue.closedByPullRequestsReferences, trimmed to the fields around the ones the adapter reads. Made-up repository and users. GitHub answers a missing issue with 200, a null issue and a NOT_FOUND error.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "query": "closedByPullRequestsReferences",
+        "body": {
+          "variables": {
+            "owner": "acme",
+            "repo": "widgets",
+            "number": 404
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "repository": {
+              "issue": null
+            }
+          },
+          "errors": [
+            {
+              "type": "NOT_FOUND",
+              "path": ["repository", "issue"],
+              "locations": [
+                {
+                  "line": 3,
+                  "column": 5
+                }
+              ],
+              "message": "Could not resolve to an Issue with the number of 404."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

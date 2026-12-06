@@ -1,0 +1,96 @@
+# Wires up the implement task: a maintainer adds `agent:implement` to a
+# ticket, and a run opens a draft PR that closes it, as the factory's GitHub
+# App. The PR gets `agent:review`, which starts review.yml.
+#
+# Human prerequisites: the same App, secrets and variables as review.yml.
+# Labels, the check command and the model come from software-factory.json.
+# If you rename the implement label there, rename it in the job's `if` too.
+name: implement
+
+on:
+  # Issue events always run the workflow and the factory from the default
+  # branch, the version a human merged.
+  issues:
+    types: [labeled]
+
+# GITHUB_TOKEN gets nothing; every write goes through the App token.
+permissions: {}
+
+jobs:
+  implement:
+    if: github.event.label.name == 'agent:implement'
+    # This repo is public: never run on a self-hosted runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # One run per task per ticket. A run in flight is never cancelled.
+    concurrency:
+      group: factory-implement-ticket-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          # write: implement pushes a new branch. Without the workflows
+          # permission, a push touching .github/workflows fails.
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # The App's git identity, so the commits are authored by the App.
+      - id: bot
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          echo "name=${APP_SLUG}[bot]" >> "$GITHUB_OUTPUT"
+          echo "email=${id}+${APP_SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
+
+      # Trusted code: the factory from the default branch.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: factory
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: factory/.nvmrc
+      - run: npm ci
+        working-directory: factory
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
+
+      # The checkout the agent works in: also the default branch. The run
+      # pushes the agent's commits from here to a fresh branch.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: work
+      # No secrets are in this step's env.
+      - working-directory: work
+        env:
+          BOT_NAME: ${{ steps.bot.outputs.name }}
+          BOT_EMAIL: ${{ steps.bot.outputs.email }}
+        run: |
+          git config user.name "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
+          # No install scripts: they could rewrite ../factory, which the
+          # next step runs with the secrets.
+          npm ci --ignore-scripts
+
+      - name: Run implement
+        working-directory: factory
+        env:
+          FACTORY_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          FACTORY_GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
+          FACTORY_GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
+          # The App's bot login: runs trust the PRs it opens and credit the
+          # human who started implement, never the bot.
+          FACTORY_BOT_LOGIN: ${{ steps.bot.outputs.name }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        # Labels, the check command and the model come from this config.
+        run: >-
+          npx tsx src/cli/main.ts run implement --workdir ../work
+          --config software-factory.json

@@ -1,0 +1,41 @@
+{
+  "source": "Hand-written from GitHub's documented response for POST /repos/{owner}/{repo}/pulls/{pull_number}/reviews, trimmed to the fields around the ones the adapter reads. No commit_id is sent, so GitHub reviews the PR's latest commit. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/repos/acme/widgets/pulls/12/reviews",
+        "body": {
+          "event": "COMMENT",
+          "body": "Findings that need your decision are inline.",
+          "comments": [
+            {
+              "path": "src/crate.ts",
+              "line": 2,
+              "side": "RIGHT",
+              "body": "Should empty crates count?"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": 8001,
+          "node_id": "PRR_kwDOAAAAAAAAAAE",
+          "user": {
+            "login": "factory-bot[bot]",
+            "id": 9001,
+            "type": "Bot"
+          },
+          "body": "Findings that need your decision are inline.",
+          "state": "COMMENTED",
+          "html_url": "https://github.com/acme/widgets/pull/12#pullrequestreview-8001",
+          "commit_id": "a1f0c2d9e8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3",
+          "author_association": "NONE",
+          "submitted_at": "2026-11-03T11:00:00Z"
+        }
+      }
+    }
+  ]
+}

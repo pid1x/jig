@@ -1,0 +1,22 @@
+{
+  "source": "Hand-written from GitHub's documented response for POST /repos/{owner}/{repo}/pulls/{pull_number}/reviews on a number with no PR. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/repos/acme/widgets/pulls/404/reviews",
+        "body": {
+          "event": "COMMENT"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "message": "Not Found",
+          "documentation_url": "https://docs.github.com/rest/pulls/reviews#create-a-review-for-a-pull-request",
+          "status": "404"
+        }
+      }
+    }
+  ]
+}

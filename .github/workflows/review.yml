@@ -1,0 +1,111 @@
+# Wires up the review task: a maintainer adds `agent:review` to a PR, and a
+# run posts a verdict as the factory's GitHub App.
+#
+# Human prerequisites (see issue #10):
+# - repo variable FACTORY_APP_CLIENT_ID and secret FACTORY_APP_PRIVATE_KEY of
+#   a GitHub App without the `workflows` permission
+# - secret CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY with `model.access`
+#   set to `api-key` in software-factory.json)
+#
+# Labels, the check command and the model come from software-factory.json on
+# the default branch. If you rename the review label there, rename it in the
+# job's `if` below as well.
+name: review
+
+on:
+  # Runs the workflow and the factory from the default branch, the version a
+  # human merged, so a PR cannot loosen the review that judges it.
+  pull_request_target:
+    types: [labeled]
+
+# GITHUB_TOKEN gets nothing; every write goes through the App token.
+permissions: {}
+
+jobs:
+  review:
+    # Fork PRs never start a run: the agent would read a stranger's code on
+    # a runner holding the factory's tokens. The CLI refuses them as well.
+    if: >-
+      github.event.label.name == 'agent:review' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    # This repo is public: never run on a self-hosted runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # One run per task per PR. A run in flight is never cancelled.
+    concurrency:
+      group: factory-review-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          # write: review pushes its fix commits to the PR branch. Without
+          # the workflows permission, a push touching .github/workflows fails.
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      # The App's git identity, so fix commits are authored by the App.
+      - id: bot
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          echo "name=${APP_SLUG}[bot]" >> "$GITHUB_OUTPUT"
+          echo "email=${id}+${APP_SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
+
+      # Trusted code: the factory from the default branch.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: factory
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: factory/.nvmrc
+      - run: npm ci
+        working-directory: factory
+      - run: npm install --global @anthropic-ai/claude-code@2.1.337
+
+      # Untrusted code: the PR head, which the agent reads.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+          path: pr
+      # The agent commits its fixes locally under the App's identity; the
+      # run re-creates them with their final messages and pushes them.
+      # No secrets are in this step's env.
+      - working-directory: pr
+        env:
+          BOT_NAME: ${{ steps.bot.outputs.name }}
+          BOT_EMAIL: ${{ steps.bot.outputs.email }}
+        run: |
+          git config user.name "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
+          # No install scripts: a PR's could rewrite ../factory, which the
+          # next step runs with the secrets.
+          npm ci --ignore-scripts
+
+      - name: Run review
+        working-directory: factory
+        env:
+          FACTORY_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          FACTORY_GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
+          FACTORY_GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
+          # The App's bot login: runs trust the PRs it opens and credit the
+          # human who started implement, never the bot.
+          FACTORY_BOT_LOGIN: ${{ steps.bot.outputs.name }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        # The config, and so the check command, comes from the factory checkout
+        # (the default branch), not from the PR. The command runs in the PR
+        # checkout, so the scripts it calls are the PR's: the gate blocks any
+        # agent commit that touches them (protectedPaths), and a human reviews
+        # a PR's own changes to them.
+        run: >-
+          npx tsx src/cli/main.ts run review --workdir ../pr
+          --config software-factory.json

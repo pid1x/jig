@@ -1,0 +1,46 @@
+{
+  "source": "Hand-written from GitHub's documented response for GET /repos/{owner}/{repo}/pulls/{pull_number} (trimmed to draft and node_id) and the GraphQL markPullRequestReadyForReview mutation. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/acme/widgets/pulls/12"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": 3012,
+          "node_id": "PR_kwDOAAAAAAAAA12",
+          "number": 12,
+          "state": "open",
+          "draft": true,
+          "title": "Count widgets per crate"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "query": "markPullRequestReadyForReview",
+        "body": {
+          "variables": {
+            "id": "PR_kwDOAAAAAAAAA12"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "markPullRequestReadyForReview": {
+              "pullRequest": {
+                "isDraft": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

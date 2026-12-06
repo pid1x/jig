@@ -13,7 +13,8 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "mutate": "node scripts/mutate-changed.js",
-    "lint": "oxlint -c .oxlintrc.json",
+    "lint": "oxlint -c .oxlintrc.json && npm run lint:imports",
+    "lint:imports": "tsx scripts/check-inward-imports.ts",
     "lint:modules": "node scripts/check-module-tests.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -41,5 +42,10 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "@ai-hero/sandcastle": "^0.19.0",
+    "@octokit/rest": "^22.0.1",
+    "zod": "^4.6.7"
   }
 }

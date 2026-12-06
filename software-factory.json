@@ -1,0 +1,13 @@
+{
+  "labels": {
+    "implement": "agent:implement",
+    "review": "agent:review",
+    "inProgress": "agent:in-progress",
+    "blocked": "agent:blocked"
+  },
+  "checkCommand": "npm run check",
+  "model": {
+    "name": "opus",
+    "access": "oauth-token"
+  }
+}

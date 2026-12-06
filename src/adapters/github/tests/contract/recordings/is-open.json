@@ -1,0 +1,36 @@
+{
+  "source": "Hand-written from GitHub's documented response for GET /repos/{owner}/{repo}/issues/{issue_number}, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/acme/widgets/issues/7"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": 1001,
+          "node_id": "I_kwDOAAAAAAAAAAc",
+          "url": "https://api.github.com/repos/acme/widgets/issues/7",
+          "html_url": "https://github.com/acme/widgets/issues/7",
+          "number": 7,
+          "state": "open",
+          "state_reason": null,
+          "title": "Count widgets per crate",
+          "body": "Show how many widgets each crate holds.",
+          "user": {
+            "login": "alice",
+            "id": 101,
+            "type": "User"
+          },
+          "labels": [],
+          "author_association": "OWNER",
+          "comments": 0,
+          "created_at": "2026-11-02T09:00:00Z",
+          "updated_at": "2026-11-02T09:00:00Z",
+          "closed_at": null
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "source": "Hand-written from GitHub's documented GraphQL schema for Issue.closedByPullRequestsReferences, trimmed to the fields around the ones the adapter reads. Made-up repository and users.",
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "query": "closedByPullRequestsReferences",
+        "body": {
+          "variables": {
+            "owner": "acme",
+            "repo": "widgets",
+            "number": 7
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "repository": {
+              "issue": {
+                "closedByPullRequestsReferences": {
+                  "nodes": [
+                    {
+                      "number": 12,
+                      "state": "OPEN"
+                    },
+                    {
+                      "number": 14,
+                      "state": "MERGED"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
