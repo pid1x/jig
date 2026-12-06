@@ -101,6 +101,11 @@ export type GitHost = {
    * both its paths.
    */
   changedPaths(request: ChangedPathsRequest): Promise<string[]>;
+  /**
+   * Every path in the checkout that no commit holds: tracked changes, staged
+   * or not, and untracked files git does not ignore.
+   */
+  uncommittedPaths(workdir: string): Promise<string[]>;
 };
 
 export type ChangedPathsRequest = {

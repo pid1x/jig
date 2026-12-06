@@ -1,11 +1,18 @@
 // Gates on the commits an agent made, before any action is applied: every
 // commit is pushed exactly once by the task's actions (a push or a new PR), the run knows who
-// authors them, and the consumer's checks pass on them.
+// authors them, the agent left nothing uncommitted, and the consumer's checks pass on them.
 
-import type { CheckRunner, CommitToPush, GitIdentity } from "./ports.js";
+import type {
+  CheckRunner,
+  CommitToPush,
+  GitHost,
+  GitIdentity,
+} from "./ports.js";
 import { isPushingAction, type Action } from "./task.js";
 
 export class ChecksFailedError extends Error {}
+
+export class UncommittedChangesError extends Error {}
 
 export class UnaccountedCommitsError extends Error {}
 
@@ -59,12 +66,27 @@ export const planPush = (
   };
 };
 
-/** Runs the consumer's checks if there is anything to push. */
+/**
+ * Runs the consumer's checks if there is anything to push. The checks run in
+ * the agent's checkout, so it must hold nothing but the commits that get
+ * pushed: a checkout with uncommitted changes is refused.
+ */
 export const checkBeforePush = async (
   { checks }: PushPlan,
-  workdir: string
+  { gitHost, workdir }: { gitHost: GitHost; workdir: string }
 ) => {
   if (!checks) return;
+  const uncommitted = await gitHost.uncommittedPaths(workdir);
+  if (uncommitted.length > 0) {
+    throw new UncommittedChangesError(
+      "The agent left changes it did not commit, so checks on its checkout " +
+        "would not show whether its commits pass, and none were pushed: " +
+        `${[...uncommitted]
+          .sort()
+          .map((path) => `\`${path}\``)
+          .join(", ")}.`
+    );
+  }
   const result = await checks.run(workdir);
   if (!result.passed) {
     throw new ChecksFailedError(

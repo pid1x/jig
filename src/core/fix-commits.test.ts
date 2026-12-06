@@ -39,6 +39,8 @@ type SetUpOptions = {
   checks?: CheckRunner;
   branchTip?: string[];
   body?: string;
+  /** Paths the agent changed in its checkout but did not commit. */
+  uncommitted?: string[];
 };
 
 const setUp = ({
@@ -47,6 +49,7 @@ const setUp = ({
   checks = passing,
   branchTip,
   body = "",
+  uncommitted,
 }: SetUpOptions) => {
   const github = createFakeGitHub({
     pullRequests: [
@@ -66,6 +69,7 @@ const setUp = ({
       },
     ],
     branches: branchTip ? { widget: branchTip } : undefined,
+    uncommittedPaths: uncommitted ? { "/tmp/checkout": uncommitted } : {},
   });
   const input: RunInput = {
     event: {
@@ -171,12 +175,43 @@ describe("runTask with fix commits", () => {
 
     expect(ranIn).toEqual(["/tmp/checkout"]);
     expect(github.commentsOn(7)[0]).toContain(
-      "**What to do**\n\nThe repository's checks failed on the agent's commits"
+      "**What to do**\n\nThe agent left changes it did not commit, or the " +
+        "repository's checks failed on its commits"
     );
     expect(seen(github, outcome)).toEqual(
       blockedWithoutPush(
         "checks",
         /checks failed[\s\S]*1 test failed: gadget\.test\.ts/
+      )
+    );
+  });
+
+  it("blocks without checking or pushing when the agent left changes it did not commit", async () => {
+    const ranIn: string[] = [];
+    const { github, input } = setUp({
+      fixes: [{ commit: "f1", summary: "Rename widget to gadget" }],
+      checks: {
+        run: async (workdir) => {
+          ranIn.push(workdir);
+          return { passed: true, output: "" };
+        },
+      },
+      uncommitted: ["src/widget.ts", "notes.txt"],
+    });
+
+    const outcome = await runTask(tidyTask, input);
+
+    expect(ranIn).toEqual([]);
+    expect(github.commentsOn(7)[0]).toContain(
+      "**What to do**\n\nThe agent left changes it did not commit, or the " +
+        "repository's checks failed on its commits"
+    );
+    expect(seen(github, outcome)).toEqual(
+      blockedWithoutPush(
+        "checks",
+        "The agent left changes it did not commit, so checks on its checkout " +
+          "would not show whether its commits pass, and none were pushed: " +
+          "`notes.txt`, `src/widget.ts`."
       )
     );
   });

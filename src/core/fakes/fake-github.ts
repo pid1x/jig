@@ -55,6 +55,8 @@ export type FakeGitHubSeed = {
   branches?: Record<string, string[]>;
   /** Commit SHA to the paths it changes; other commits change nothing. */
   changedPaths?: Record<string, string[]>;
+  /** Checkout to the paths no commit holds; other checkouts are clean. */
+  uncommittedPaths?: Record<string, string[]>;
 };
 
 // What a human sees on one ticket or PR. Labels and comments are copied from
@@ -180,8 +182,11 @@ const openClosing = (state: State, ticket: number): number[] => {
     .map((pr) => pr.number);
 };
 
-// Paths of commits come from the seed alone; see createFakeGitHub.
-const createFakeGitHost = (state: State): Omit<GitHost, "changedPaths"> => {
+// Paths of commits and checkouts come from the seed alone; see
+// createFakeGitHub.
+const createFakeGitHost = (
+  state: State
+): Omit<GitHost, "changedPaths" | "uncommittedPaths"> => {
   const { drafts, subject, pullRequest } = state;
   return {
     async getPullRequest(number) {
@@ -272,6 +277,9 @@ export const createFakeGitHub = (seed: FakeGitHubSeed = {}) => {
         Object.entries(seed.changedPaths ?? {})
           .filter(([sha]) => commits.includes(sha))
           .flatMap(([, paths]) => paths),
+      uncommittedPaths: async (workdir) => [
+        ...(seed.uncommittedPaths?.[workdir] ?? []),
+      ],
     } satisfies GitHost,
     ticketTracker: createFakeTicketTracker(state),
     labelsOf: (number: number) => [...state.subject(number).labels],

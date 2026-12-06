@@ -16,7 +16,7 @@ const WHAT_TO_DO: Record<RunStep, string> = {
   gates:
     "The agent changed the pre-commit hook or the checks, which a run may not do, so nothing was pushed or posted. Such a change needs a human; take it out of the ticket.",
   checks:
-    "The repository's checks failed on the agent's commits, so nothing was pushed or posted. Read the check output above; if the PR itself is red, fix it first.",
+    "The agent left changes it did not commit, or the repository's checks failed on its commits, so nothing was pushed or posted. Read the reason above: a fresh run often commits everything; if the PR itself is red, fix it first.",
   apply:
     "The validated result could not be written to the git host, and part of it may be missing. Check the run log and the factory's permissions on this repository.",
 };

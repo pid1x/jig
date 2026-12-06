@@ -8,6 +8,7 @@ import { openDraftPullRequest } from "./draft.js";
 import { listOpenPullRequestsClosing } from "./open-work.js";
 import { pushCommits, type PushTarget } from "./push.js";
 import { addReviewComments, markReady } from "./review.js";
+import { uncommittedPaths } from "./uncommitted-paths.js";
 import {
   closingSchema,
   type GitHubClient,
@@ -84,4 +85,5 @@ export const createGitHost = (
     openDraftPullRequest({ octokit, repo }, draft),
   noreplyAddress: ({ login, id }) => `${id}+${login}@users.noreply.github.com`,
   changedPaths,
+  uncommittedPaths,
 });

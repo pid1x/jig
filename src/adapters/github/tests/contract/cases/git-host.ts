@@ -1,5 +1,17 @@
+import { execFile } from "node:child_process";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
 import type { FakePullRequest } from "../../../../../core/fakes/fake-github.js";
 import type { ContractCase } from "./index.js";
+
+// An empty git repository in a throwaway directory.
+const freshCheckout = async () => {
+  const checkout = await mkdtemp(path.join(tmpdir(), "factory-contract-"));
+  await promisify(execFile)("git", ["init", "-q"], { cwd: checkout });
+  return checkout;
+};
 
 const DIFF = [
   "diff --git a/src/crate.ts b/src/crate.ts",
@@ -143,6 +155,16 @@ export const gitHostCases: ContractCase[] = [
     recording: "changed-paths-none",
     act: ({ gitHost }) =>
       gitHost.changedPaths({ workdir: "/nonexistent", commits: [] }),
+    outcome: { resolves: [] },
+  },
+  // uncommittedPaths reads the local checkout with git too.
+  // uncommitted-paths.test.ts covers changed and untracked files.
+  {
+    operation: "uncommittedPaths",
+    name: "a fresh checkout holds nothing uncommitted and needs no request",
+    seed: {},
+    recording: "uncommitted-paths-clean",
+    act: async ({ gitHost }) => gitHost.uncommittedPaths(await freshCheckout()),
     outcome: { resolves: [] },
   },
   {

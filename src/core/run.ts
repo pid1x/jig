@@ -142,7 +142,10 @@ const applyResult = async <Output>(
     protectedPaths: settings.protectedPaths ?? DEFAULT_PROTECTED_PATHS,
   });
   progress.step = "checks";
-  await checkBeforePush(plan, settings.workdir);
+  await checkBeforePush(plan, {
+    gitHost: ports.gitHost,
+    workdir: settings.workdir,
+  });
   progress.step = "apply";
   await applyActions(plan.actions, {
     event,
