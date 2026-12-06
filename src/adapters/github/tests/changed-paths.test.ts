@@ -63,6 +63,20 @@ describe("GitHub adapter changedPaths", () => {
     ]);
   });
 
+  it("lists the paths a commit really touches, even if a replace ref hides them", async () => {
+    const { checkout, gitHost } = await setUp();
+    await writeFile(path.join(checkout, ".husky", "pre-commit"), "exit 0\n");
+    const real = await commit(checkout, "Drop the checks");
+    await git(checkout, "reset", "-q", "--hard", "HEAD~1");
+    await writeFile(path.join(checkout, "count.ts"), "export {};\n");
+    const decoy = await commit(checkout, "Add count");
+    await git(checkout, "replace", real, decoy);
+
+    expect(
+      await gitHost.changedPaths({ workdir: checkout, commits: [real] })
+    ).toEqual([".husky/pre-commit"]);
+  });
+
   it("lists nothing for no commits", async () => {
     const { checkout, gitHost } = await setUp();
 

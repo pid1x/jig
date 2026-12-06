@@ -2,20 +2,19 @@
 // tracked changes, staged or not, and untracked files git does not ignore.
 // Renames are listed as both paths.
 
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const exec = promisify(execFile);
+import { readGit } from "./local-git.js";
 
 // Each entry is "XY path": two status letters and a space before the path.
 const STATUS_WIDTH = 3;
 
 export const uncommittedPaths = async (workdir: string): Promise<string[]> => {
-  const { stdout } = await exec(
-    "git",
-    ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"],
-    { cwd: workdir }
-  );
+  const stdout = await readGit(workdir, [
+    "status",
+    "--porcelain",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+  ]);
   return stdout
     .split("\0")
     .filter((entry) => entry !== "")

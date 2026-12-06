@@ -2,19 +2,17 @@
 // commit is read on its own, so a change undone by a later commit still
 // counts; renames are listed as both paths.
 
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { ChangedPathsRequest } from "../../core/ports.js";
-
-const exec = promisify(execFile);
+import { readGit } from "./local-git.js";
 
 const pathsOf = async (workdir: string, sha: string): Promise<string[]> => {
   const args = ["diff-tree", "-r", "-z", "--root", "--no-commit-id"];
-  const { stdout } = await exec(
-    "git",
-    [...args, "--name-only", "--no-renames", sha],
-    { cwd: workdir }
-  );
+  const stdout = await readGit(workdir, [
+    ...args,
+    "--name-only",
+    "--no-renames",
+    sha,
+  ]);
   return stdout.split("\0").filter((path) => path !== "");
 };
 

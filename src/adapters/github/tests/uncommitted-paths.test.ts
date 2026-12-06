@@ -66,6 +66,19 @@ describe("GitHub adapter uncommittedPaths", () => {
     ]);
   });
 
+  it("lists staged changes even if a replace ref swaps HEAD for a commit that holds them", async () => {
+    const { checkout, gitHost } = await setUp();
+    const head = await git(checkout, "rev-parse", "HEAD");
+    await writeFile(path.join(checkout, "count.ts"), "export const a = 2;\n");
+    await git(checkout, "add", "count.ts");
+    await git(checkout, "commit", "-q", "-m", "Decoy");
+    const decoy = await git(checkout, "rev-parse", "HEAD");
+    await git(checkout, "reset", "-q", "--soft", head);
+    await git(checkout, "replace", head, decoy);
+
+    expect(await gitHost.uncommittedPaths(checkout)).toEqual(["count.ts"]);
+  });
+
   it("rejects a directory that is not a git checkout", async () => {
     const { gitHost } = await setUp();
     const plain = await mkdtemp(path.join(tmpdir(), "factory-plain-"));
