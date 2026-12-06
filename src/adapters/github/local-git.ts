@@ -12,10 +12,8 @@ export const readGit = async (
   workdir: string,
   args: string[]
 ): Promise<string> => {
-  const { stdout } = await exec("git", args, {
+  const { stdout } = await exec("git", ["--no-replace-objects", ...args], {
     cwd: workdir,
-    // Stryker disable next-line StringLiteral: git reads only whether the variable is set, so an empty value turns replace refs off too
-    env: { ...process.env, GIT_NO_REPLACE_OBJECTS: "1" },
   });
   return stdout;
 };
