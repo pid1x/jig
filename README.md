@@ -67,15 +67,17 @@ the agent from changing them, and a human reviews any PR that does.
 The check command runs in the checkout the agent edited, so the files it
 reads are gates: a run whose commits change one ends blocked with nothing
 pushed. So does a run whose agent leaves changes it did not commit, since the
-checks would then not judge the commits that get pushed. `protectedPaths` lists them as globs from the repository root (`*`
-within one path segment, `**` across segments). The default,
+checks would then not judge the commits that get pushed. `protectedPaths`
+lists the gates as globs from the repository root (`*` within one path
+segment, `**` across segments). The default,
 `DEFAULT_PROTECTED_PATHS` in [src/core/gates.ts](./src/core/gates.ts),
 covers the pre-commit hook (`.husky/**`, `.githooks/**`), `scripts/**`,
 `package.json` and `package-lock.json` (which define `npm run check`),
-`software-factory.json` itself, and the lint, format, test and TypeScript
-configs. A list in the config replaces the default, so keep your hook, your
-check scripts, the manifest that names the check command and
-`software-factory.json` in it.
+`software-factory.json` itself, the lint, format, test, mutation
+(`stryker.config.*`) and TypeScript configs, and the standards a review reads
+(`AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`). A list in the config
+replaces the default, so keep your hook, your check scripts, the manifest that
+names the check command, your standards and `software-factory.json` in it.
 
 ## Developing
 

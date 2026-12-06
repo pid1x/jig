@@ -99,6 +99,10 @@ describe("a run whose commits touch a gate", () => {
     "vitest.config.ts",
     "vitest.workspace.ts",
     "tsconfig.build.json",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CODING_STANDARDS.md",
+    "stryker.config.mjs",
   ])("blocks without pushing when a commit changes %s", async (path) => {
     const { outcome, pushed } = await run({
       commits: ["c1"],

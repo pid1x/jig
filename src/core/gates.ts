@@ -1,7 +1,9 @@
 // The gates a run is judged by: the pre-commit hook, the consumer's check
-// scripts and config, the package manifest that names the check command, and
-// the factory's config file. A run whose commits touch one ends blocked
-// before anything is pushed, so an agent cannot loosen its own checks.
+// scripts and config (mutation testing included), the package manifest that
+// names the check command, the factory's config file, and the standards a
+// review reads (AGENTS.md, CLAUDE.md, CODING_STANDARDS.md). A run whose
+// commits touch one ends blocked before anything is pushed, so an agent
+// cannot loosen its own checks or rewrite the standards its review applies.
 
 import type { GitHost } from "./ports.js";
 
@@ -28,6 +30,10 @@ export const DEFAULT_PROTECTED_PATHS: readonly string[] = [
   "vitest.config.*",
   "vitest.workspace.*",
   "tsconfig*.json",
+  "stryker.config.*",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "CODING_STANDARDS.md",
 ];
 
 export class GateTouchedError extends Error {}
